@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
+import RiskGuardIcon from './RiskGuardIcon';
 
 export default function Navbar() {
   const { user, role, logout } = useAuth();
@@ -20,7 +21,10 @@ export default function Navbar() {
 
   return (
     <nav className="navbar flex items-center justify-between px-6 py-4">
-      <button onClick={handleLogoClick} className="text-2xl font-bold text-white bg-none border-none cursor-pointer hover:opacity-80">RiskGuard</button>
+      <button onClick={handleLogoClick} className="flex items-center gap-2 bg-none border-none cursor-pointer hover:opacity-80">
+        <RiskGuardIcon />
+        <span className="text-lg font-bold text-white">RiskGuard</span>
+      </button>
       <div className="flex items-center gap-4">
         {user ? (
           <>

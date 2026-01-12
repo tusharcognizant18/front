@@ -66,6 +66,7 @@ button, [role="button"] {
   background: linear-gradient(135deg, #4855dd 0%, #2b22b5 100%);
   box-shadow: 0 6px 20px rgba(89, 104, 255, 0.4);
   transform: translateY(-2px);
+  color: white !important;
 }
 
 .btn-secondary {
@@ -542,3 +543,55 @@ tr:hover { background: #f9fafb; }
   border-color: #86efac;
   color: #166534;
 }
+
+/* PRINT STYLES */
+@media print {
+  body { margin: 0; padding: 0; }
+  .no-print { display: none; }
+  
+  table { width: 100%; border-collapse: collapse; margin: 20px 0; }
+  th { 
+    background-color: #5968ff !important;
+    color: white !important;
+    padding: 10px;
+    text-align: left;
+    font-weight: bold;
+  }
+  td { padding: 8px 10px; border-bottom: 1px solid #ddd; }
+  tr:nth-child(even) { background-color: #f8f9ff; }
+  
+  .print-container {
+    font-family: Arial, sans-serif;
+    line-height: 1.6;
+    color: #333;
+  }
+  
+  .print-header {
+    text-align: center;
+    border-bottom: 3px solid #003366;
+    padding-bottom: 20px;
+    margin-bottom: 30px;
+  }
+  
+  .print-title {
+    font-size: 28px;
+    font-weight: bold;
+    color: #003366;
+    margin-bottom: 5px;
+  }
+  
+  .print-subtitle {
+    font-size: 12px;
+    color: #666;
+  }
+  
+  .print-footer {
+    margin-top: 20px;
+    padding-top: 10px;
+    border-top: 1px solid #ddd;
+    text-align: center;
+    font-size: 10px;
+    color: #999;
+  }
+}
+

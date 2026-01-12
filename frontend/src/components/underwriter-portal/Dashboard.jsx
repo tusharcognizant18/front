@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { applicationAPI, underwriterRulesAPI } from '../../utils/api';
 import { formatDate, getStatusBadge } from '../../utils/helpers';
+import { getDecisionColor } from '../../utils/colorUtils';
 
 export default function UnderwriterDashboard() {
   const navigate = useNavigate();
@@ -31,7 +32,6 @@ export default function UnderwriterDashboard() {
         };
         setStats(newStats);
 
-        // Load rules from database
         const rulesResponse = await underwriterRulesAPI.getAll();
         const rulesData = rulesResponse.data || [];
         if (rulesData.length > 0 && rulesData[0].rules) {
@@ -41,79 +41,18 @@ export default function UnderwriterDashboard() {
             label: rule.label,
             discount: rule.premium,
             rules: Array.isArray(rule.rules) ? rule.rules : [],
-            color: getColorByDecision(rule.decision)
+            color: getDecisionColor(rule.decision)
           }));
           setUnderwritingRules(rules);
-        } else {
-          // Fallback to default rules if no database rules
-          setUnderwritingRules(getDefaultRules());
         }
       } catch (err) {
         console.error('Failed to load data:', err);
-        // Fallback to default rules on error
-        setUnderwritingRules(getDefaultRules());
       } finally {
         setLoading(false);
       }
     };
     loadData();
   }, []);
-
-  const getColorByDecision = (decision) => {
-    switch (decision) {
-      case 'APPROVED':
-        return 'bg-green-100 text-green-700';
-      case 'REVIEW_REQUIRED':
-        return 'bg-yellow-100 text-yellow-700';
-      case 'DECLINED':
-        return 'bg-red-100 text-red-700';
-      default:
-        return 'bg-gray-100 text-gray-700';
-    }
-  };
-
-  const getDefaultRules = () => [
-    {
-      score: '0-30',
-      decision: 'APPROVED',
-      label: 'Low Risk',
-      discount: '20% premium discount',
-      color: 'bg-green-100 text-green-700',
-      rules: ['No exclusions', 'Standard coverage', 'Fast approval']
-    },
-    {
-      score: '30-50',
-      decision: 'APPROVED',
-      label: 'Moderate Risk',
-      discount: 'Standard terms',
-      color: 'bg-blue-100 text-blue-700',
-      rules: ['Standard underwriting', 'Normal premium', 'Regular exclusions apply']
-    },
-    {
-      score: '50-70',
-      decision: 'REVIEW_REQUIRED',
-      label: 'Elevated Risk',
-      discount: '50% premium surcharge',
-      color: 'bg-yellow-100 text-yellow-700',
-      rules: ['Manual review required', 'Enhanced underwriting', 'Possible exclusions', 'Higher premium']
-    },
-    {
-      score: '70-85',
-      decision: 'REVIEW_REQUIRED',
-      label: 'High Risk',
-      discount: '100% premium surcharge',
-      color: 'bg-orange-100 text-orange-700',
-      rules: ['Urgent review', 'Executive decision', 'Strict exclusions', 'Coverage limits apply']
-    },
-    {
-      score: '85+',
-      decision: 'DECLINED',
-      label: 'Critical Risk',
-      discount: 'Not insurable',
-      color: 'bg-red-100 text-red-700',
-      rules: ['Automatic decline', 'Risk exceeds threshold', 'No coverage available']
-    }
-  ];
 
   const pendingApps = applications.filter(a => a.status === 'pending');
 

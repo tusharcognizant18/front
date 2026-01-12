@@ -4,7 +4,7 @@ import { useAuth } from '../hooks/useAuth';
 import Header from '../components/common/Header';
 import Footer from '../components/common/Footer';
 import { validateForm } from '../utils/validators';
-
+ 
 export default function Login() {
   const navigate = useNavigate();
   const { customerLogin, underwriterLogin, adminLogin } = useAuth();
@@ -13,16 +13,16 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-
+ 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     setLoading(true);
-
+ 
     try {
       let success = false;
       let detectedRole = 'customer';
-
+ 
       // Auto-detect role based on email pattern
       if (email.includes('underwriter')) {
         success = await underwriterLogin(email, password);
@@ -34,7 +34,7 @@ export default function Login() {
         success = await customerLogin(email, password);
         detectedRole = 'customer';
       }
-
+ 
       if (success) {
         if (detectedRole === 'underwriter') navigate('/underwriter/dashboard');
         else if (detectedRole === 'admin') navigate('/admin/dashboard');
@@ -48,16 +48,19 @@ export default function Login() {
       setLoading(false);
     }
   };
-
+ 
   return (
     <div className="min-h-screen flex flex-col">
       <Header />
-      <main className="flex-1 flex items-center justify-center bg-primary-light py-12 px-4">
+      <main className="flex-1 flex items-center justify-center bg-primary-light py-3 px-4">
         <div className="w-full max-w-md card">
           <div className="card-body">
-            <h1 className="text-3xl font-bold text-center mb-2">Login</h1>
-            <p className="text-center text-gray-600 text-sm mb-8">Welcome to RiskGuard</p>
-
+            <div className="flex justify-center mb-2">
+              <img src="/LoginIcon.webp" alt="Login Icon" className="h-12" />
+            </div>
+            <h1 className="text-2xl font-bold text-center mb-1">Login</h1>
+            <p className="text-center text-gray-600 text-sm mb-6">Welcome to RiskGuard</p>
+ 
             {error && <div className="alert alert-error mb-4">{error}</div>}
 
             <form onSubmit={handleSubmit} className="space-y-4">
@@ -74,7 +77,7 @@ export default function Login() {
                   Customer, underwriter, or admin email
                 </p>
               </div>
-
+ 
               <div className="form-group">
                 <label>Password</label>
                 <input
@@ -86,6 +89,12 @@ export default function Login() {
                 />
               </div>
 
+              <div className="flex justify-end">
+                <Link to="/forgot-password" className="text-sm text-blue-600 hover:text-blue-700">
+                  Forgot Password?
+                </Link>
+              </div>
+ 
               <button
                 type="submit"
                 disabled={loading}
@@ -94,8 +103,8 @@ export default function Login() {
                 {loading ? 'Logging in...' : 'Login'}
               </button>
             </form>
-
-            <div className="mt-6 pt-6 border-t text-center">
+ 
+            <div className="mt-3 pt-3 border-t text-center">
               <p className="text-sm text-gray-600 mb-4">New to RiskGuard?</p>
               <Link to="/register" className="btn-secondary btn-block">Create Customer Account</Link>
             </div>
@@ -106,3 +115,5 @@ export default function Login() {
     </div>
   );
 }
+ 
+ 

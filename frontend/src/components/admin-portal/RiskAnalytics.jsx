@@ -54,6 +54,169 @@ export default function RiskAnalytics() {
 
   const COLORS = ['#22c55e', '#eab308', '#ef4444'];
 
+  const exportToPDF = () => {
+    const printWindow = window.open('', '', 'width=900,height=700');
+    let htmlContent = `
+      <html>
+        <head>
+          <meta charset="utf-8">
+          <title>RiskGuard Risk Analytics Report</title>
+          <style>
+            * { margin: 0; padding: 0; box-sizing: border-box; }
+            body { font-family: Arial, sans-serif; line-height: 1.4; color: #333; }
+            .container { padding: 20px; max-width: 100%; }
+            .header { text-align: center; border-bottom: 2px solid #5968ff; padding-bottom: 15px; margin-bottom: 20px; }
+            .logo { font-size: 24px; font-weight: bold; color: #5968ff; }
+            .subtitle { font-size: 14px; color: #666; }
+            .date { font-size: 11px; color: #999; }
+            
+            .metrics { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin: 20px 0; }
+            .metric { background-color: #f8f9ff; padding: 12px; border-left: 3px solid #5968ff; }
+            .metric-label { font-size: 11px; color: #666; }
+            .metric-value { font-size: 18px; font-weight: bold; color: #5968ff; }
+            
+            table { width: 100%; border-collapse: collapse; margin: 20px 0; font-size: 11px; }
+            th { background-color: #5968ff; color: white; padding: 8px; text-align: left; font-weight: bold; }
+            td { padding: 6px 8px; border-bottom: 1px solid #ddd; }
+            tr:nth-child(even) { background-color: #f8f9ff; }
+            
+            .footer { margin-top: 20px; padding-top: 10px; border-top: 1px solid #ddd; text-align: center; font-size: 10px; color: #999; }
+            
+            @media print {
+              body { margin: 0; padding: 0; }
+            }
+          </style>
+        </head>
+        <body>
+          <div class="container">
+            <div class="header">
+              <div class="logo">RiskGuard Insurance</div>
+              <div class="subtitle">Risk Analytics & Reporting</div>
+              <div class="date">Generated: ${new Date().toLocaleString()}</div>
+            </div>
+            
+            <h3 style="margin-top: 20px; margin-bottom: 10px; color: #5968ff; font-weight: bold;">Key Metrics</h3>
+            <div class="metrics">
+              <div class="metric">
+                <div class="metric-label">Average Risk Score</div>
+                <div class="metric-value">${report.metrics.averageRiskScore}</div>
+              </div>
+              <div class="metric">
+                <div class="metric-label">Approval Rate</div>
+                <div class="metric-value">${report.metrics.approvalRate}</div>
+              </div>
+              <div class="metric">
+                <div class="metric-label">Total Premium</div>
+                <div class="metric-value">$${report.metrics.totalPremiumCollected}</div>
+              </div>
+              <div class="metric">
+                <div class="metric-label">Active Policies</div>
+                <div class="metric-value">${report.metrics.activePolicies}</div>
+              </div>
+            </div>
+            
+            <h3 style="margin-top: 20px; margin-bottom: 10px; color: #5968ff; font-weight: bold;">Risk Distribution</h3>
+            <table>
+              <thead>
+                <tr>
+                  <th>Risk Category</th>
+                  <th>Count</th>
+                  <th>Percentage</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Low Risk</td>
+                  <td>${report.distribution.lowRiskCount}</td>
+                  <td>${report.distribution.lowRiskPercentage}%</td>
+                </tr>
+                <tr>
+                  <td>Medium Risk</td>
+                  <td>${report.distribution.mediumRiskCount}</td>
+                  <td>${report.distribution.mediumRiskPercentage}%</td>
+                </tr>
+                <tr>
+                  <td>High Risk</td>
+                  <td>${report.distribution.highRiskCount}</td>
+                  <td>${report.distribution.highRiskPercentage}%</td>
+                </tr>
+              </tbody>
+            </table>
+            
+            <div class="footer">
+              <p>&copy; 2026 RiskGuard Insurance. All rights reserved.</p>
+              <p>Confidential Document</p>
+            </div>
+          </div>
+        </body>
+      </html>
+    `;
+    
+    printWindow.document.write(htmlContent);
+    printWindow.document.close();
+    printWindow.focus();
+    setTimeout(() => {
+      printWindow.print();
+    }, 250);
+  };
+
+  const exportToExcel = () => {
+    let excelContent = '<html><head><meta charset="UTF-8"></head><body>';
+    excelContent += '<table border="1" cellpadding="10" style="border-collapse: collapse; width: 100%; font-family: Arial, sans-serif;">';
+    excelContent += '<tr style="background-color: #5968ff; color: white; font-weight: bold;">';
+    excelContent += '<th style="border: 1px solid #000; padding: 8px;">Metric</th>';
+    excelContent += '<th style="border: 1px solid #000; padding: 8px;">Value</th>';
+    excelContent += '</tr>';
+    
+    excelContent += '<tr style="background-color: #f8f9ff;">';
+    excelContent += `<td style="border: 1px solid #ddd; padding: 8px;">Average Risk Score</td>`;
+    excelContent += `<td style="border: 1px solid #ddd; padding: 8px; text-align: right;">${report.metrics.averageRiskScore}</td>`;
+    excelContent += '</tr>';
+    
+    excelContent += '<tr>';
+    excelContent += `<td style="border: 1px solid #ddd; padding: 8px;">Approval Rate</td>`;
+    excelContent += `<td style="border: 1px solid #ddd; padding: 8px; text-align: right;">${report.metrics.approvalRate}</td>`;
+    excelContent += '</tr>';
+    
+    excelContent += '<tr style="background-color: #f8f9ff;">';
+    excelContent += `<td style="border: 1px solid #ddd; padding: 8px;">Total Premium Collected</td>`;
+    excelContent += `<td style="border: 1px solid #ddd; padding: 8px; text-align: right;">$${report.metrics.totalPremiumCollected}</td>`;
+    excelContent += '</tr>';
+    
+    excelContent += '<tr>';
+    excelContent += `<td style="border: 1px solid #ddd; padding: 8px;">Active Policies</td>`;
+    excelContent += `<td style="border: 1px solid #ddd; padding: 8px; text-align: right;">${report.metrics.activePolicies}</td>`;
+    excelContent += '</tr>';
+    
+    excelContent += '<tr style="background-color: #f8f9ff;">';
+    excelContent += `<td style="border: 1px solid #ddd; padding: 8px;">Low Risk Count</td>`;
+    excelContent += `<td style="border: 1px solid #ddd; padding: 8px; text-align: right;">${report.distribution.lowRiskCount}</td>`;
+    excelContent += '</tr>';
+    
+    excelContent += '<tr>';
+    excelContent += `<td style="border: 1px solid #ddd; padding: 8px;">Medium Risk Count</td>`;
+    excelContent += `<td style="border: 1px solid #ddd; padding: 8px; text-align: right;">${report.distribution.mediumRiskCount}</td>`;
+    excelContent += '</tr>';
+    
+    excelContent += '<tr style="background-color: #f8f9ff;">';
+    excelContent += `<td style="border: 1px solid #ddd; padding: 8px;">High Risk Count</td>`;
+    excelContent += `<td style="border: 1px solid #ddd; padding: 8px; text-align: right;">${report.distribution.highRiskCount}</td>`;
+    excelContent += '</tr>';
+    
+    excelContent += '</table></body></html>';
+
+    const blob = new Blob([excelContent], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    link.setAttribute('href', url);
+    link.setAttribute('download', `risk-analytics-report-${new Date().toISOString().split('T')[0]}.xls`);
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
   if (loading) {
     return <p className="text-center text-gray-600">Loading analytics...</p>;
   }
@@ -276,10 +439,9 @@ export default function RiskAnalytics() {
       <div className="card bg-gray-50">
         <div className="card-body">
           <h3 className="font-semibold mb-3">Export Report</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <button className="btn-secondary">Download as PDF</button>
-            <button className="btn-secondary">Export as CSV</button>
-            <button className="btn-secondary">Export as Excel</button>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button onClick={exportToPDF} className="btn-primary">Download as PDF</button>
+            <button onClick={exportToExcel} className="btn-secondary">Export as Excel</button>
           </div>
         </div>
       </div>

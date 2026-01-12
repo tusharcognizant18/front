@@ -7,6 +7,7 @@ export default function ApplicationReview() {
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all');
+  const [insuranceTypeFilter, setInsuranceTypeFilter] = useState('all');
   const [reviewingId, setReviewingId] = useState(null);
   const [savingId, setSavingId] = useState(null);
   const [premiumAdjustments, setPremiumAdjustments] = useState({});
@@ -44,10 +45,33 @@ export default function ApplicationReview() {
   }, []);
 
   const filtered = applications.filter(app => {
-    if (filter === 'all') return true;
-    if (filter === 'highRisk') return app.riskScore > 70;
-    return app.status === filter;
+    if (filter === 'all') {
+    } else if (filter === 'highRisk') {
+      if (app.riskScore <= 70) return false;
+    } else {
+      if (app.status !== filter) return false;
+    }
+    
+    if (insuranceTypeFilter !== 'all') {
+      if (app.productType !== insuranceTypeFilter) return false;
+    }
+    
+    return true;
   });
+
+  const getStatusCount = (status) => {
+    if (status === 'all') return applications.filter(a => insuranceTypeFilter === 'all' || a.productType === insuranceTypeFilter).length;
+    if (status === 'highRisk') return applications.filter(a => a.riskScore > 70 && (insuranceTypeFilter === 'all' || a.productType === insuranceTypeFilter)).length;
+    return applications.filter(a => a.status === status && (insuranceTypeFilter === 'all' || a.productType === insuranceTypeFilter)).length;
+  };
+
+  const getInsuranceTypeCount = (type) => {
+    if (type === 'all') return applications.filter(a => filter === 'all' || filter === 'highRisk' ? a.riskScore > 70 : a.status === filter).length;
+    let typeApps = applications.filter(a => a.productType === type);
+    if (filter === 'all') return typeApps.length;
+    if (filter === 'highRisk') return typeApps.filter(a => a.riskScore > 70).length;
+    return typeApps.filter(a => a.status === filter).length;
+  };
 
   const getApplicableRule = (riskScore) => {
     if (rules.length === 0) return null;
@@ -59,13 +83,11 @@ export default function ApplicationReview() {
     const rule = getApplicableRule(riskScore);
     
     if (!rule) {
-      // Fallback to original logic if no rule matches
       if (riskScore > 70) return Math.round(basePremium * 1.5);
       if (riskScore > 40) return basePremium;
       return Math.round(basePremium * 0.9);
     }
 
-    // Extract percentage from premium adjustment string (e.g., "-20%" -> -0.2)
     const premiumStr = rule.premium;
     const match = premiumStr.match(/([+-]?\d+(?:\.\d+)?)/);
     if (match && premiumStr.includes('%')) {
@@ -84,7 +106,6 @@ export default function ApplicationReview() {
   const handleApprove = async (app) => {
     setSavingId(app.id);
     try {
-      // Create underwriting decision
       const decision = createUnderwritingDecision({ 
         id: `RA-${app.id}`, 
         result: 'APPROVED',
@@ -95,10 +116,8 @@ export default function ApplicationReview() {
 
       await underwritingDecisionAPI.create(decision);
 
-      // Get the final premium from adjustments or use default
       const finalPremium = premiumAdjustments[app.id] || app.premium || 1500;
 
-      // Generate policy with the confirmed premium
       const premiumBreakdown = {
         basePremium: 1500,
         riskFactor: app.riskScore > 70 ? 1.5 : app.riskScore > 40 ? 1.0 : 0.8,
@@ -114,11 +133,9 @@ export default function ApplicationReview() {
 
       await policyAPI.create(policy);
 
-      // Create premium payment record with the confirmed premium
       const payment = createPremiumPayment(policy);
       await premiumPaymentAPI.create(payment);
 
-      // Update application status
       await applicationAPI.updateStatus(app.id, 'approved');
       setApplications(prev => prev.map(a => a.id === app.id ? { ...a, status: 'approved' } : a));
       setReviewingId(null);
@@ -139,7 +156,6 @@ export default function ApplicationReview() {
   const handleReject = async (app) => {
     setSavingId(app.id);
     try {
-      // Create underwriting decision
       const decision = createUnderwritingDecision({ 
         id: `RA-${app.id}`, 
         result: 'DECLINED',
@@ -150,7 +166,6 @@ export default function ApplicationReview() {
 
       await underwritingDecisionAPI.create(decision);
 
-      // Update application status
       await applicationAPI.updateStatus(app.id, 'rejected');
       setApplications(prev => prev.map(a => a.id === app.id ? { ...a, status: 'rejected' } : a));
       setReviewingId(null);
@@ -167,21 +182,69 @@ export default function ApplicationReview() {
     <div className="space-y-6">
       <h1 className="text-2xl md:text-3xl font-bold">Application Review</h1>
 
-      {/* Filter Buttons */}
-      <div className="flex gap-2 flex-wrap">
-        {['all', 'pending', 'approved', 'rejected', 'highRisk'].map(f => (
-          <button
-            key={f}
-            onClick={() => setFilter(f)}
-            className={f === filter ? 'btn-primary' : 'btn-secondary'}
-          >
-            {f === 'all' ? 'All' : f === 'highRisk' ? 'High Risk' : f.charAt(0).toUpperCase() + f.slice(1)}
-          </button>
-        ))}
+      <div className="space-y-4">
+        <div>
+          <h3 className="text-sm font-semibold text-gray-700 mb-2">Filter by Status:</h3>
+          <div className="flex gap-2 flex-wrap">
+            {['all', 'pending', 'approved', 'rejected', 'highRisk'].map(f => (
+              <button
+                key={f}
+                onClick={() => setFilter(f)}
+                className={f === filter ? 'btn-primary' : 'btn-secondary'}
+              >
+                {f === 'all' ? 'All' : f === 'highRisk' ? 'High Risk' : f.charAt(0).toUpperCase() + f.slice(1)}
+                <span className="ml-2 inline-block bg-gray-700 text-white text-xs px-2 py-0.5 rounded-full">
+                  {getStatusCount(f)}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <h3 className="text-sm font-semibold text-gray-700 mb-2">Filter by Insurance Type:</h3>
+          <div className="flex gap-2 flex-wrap">
+            {['all', 'motor', 'health', 'life'].map(type => (
+              <button
+                key={type}
+                onClick={() => setInsuranceTypeFilter(type)}
+                className={`px-4 py-2 rounded-lg font-medium transition-colors ${
+                  type === insuranceTypeFilter 
+                    ? 'bg-gradient-to-r from-green-500 to-emerald-600 text-white shadow-lg' 
+                    : 'bg-gradient-to-r from-gray-100 to-gray-200 text-gray-700 hover:from-gray-200 hover:to-gray-300 border border-gray-300'
+                }`}
+              >
+                {type === 'all' ? 'All Types' : type.charAt(0).toUpperCase() + type.slice(1)}
+                <span className={`ml-2 inline-block text-xs px-2 py-0.5 rounded-full ${
+                  type === insuranceTypeFilter 
+                    ? 'bg-white text-green-600' 
+                    : 'bg-gray-400 text-white'
+                }`}>
+                  {getInsuranceTypeCount(type)}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
-      {/* Applications List */}
       <div className="space-y-4">
+        {(filter !== 'all' || insuranceTypeFilter !== 'all') && (
+          <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+            <p className="text-sm text-blue-800">
+              <strong>Active Filters:</strong> 
+              {filter !== 'all' && ` Status: ${filter === 'highRisk' ? 'High Risk' : filter.charAt(0).toUpperCase() + filter.slice(1)}`}
+              {filter !== 'all' && insuranceTypeFilter !== 'all' && ' •'}
+              {insuranceTypeFilter !== 'all' && ` Type: ${insuranceTypeFilter.charAt(0).toUpperCase() + insuranceTypeFilter.slice(1)}`}
+              <button 
+                onClick={() => { setFilter('all'); setInsuranceTypeFilter('all'); }}
+                className="ml-3 text-blue-600 hover:text-blue-800 font-semibold text-xs"
+              >
+                Clear All
+              </button>
+            </p>
+          </div>
+        )}
         {loading ? (
           <p className="text-center text-gray-600">Loading applications...</p>
         ) : filtered.length === 0 ? (
@@ -235,7 +298,6 @@ export default function ApplicationReview() {
                     </div>
                   </div>
 
-                  {/* Auto-Approve Indicator */}
                   {app.riskScore <= preferences.autoApproveThreshold && app.status === 'pending' && (
                     <div className="bg-green-50 border-l-4 border-green-500 p-3 mb-4 rounded">
                       <p className="text-green-800 text-sm font-semibold">
@@ -244,12 +306,10 @@ export default function ApplicationReview() {
                     </div>
                   )}
 
-                  {/* Enhanced Risk Analysis - Only show when reviewing */}
                   {reviewingId === app.id && (
                   <div className="bg-gradient-to-r from-blue-50 to-indigo-50 p-6 rounded-lg mb-4 border-2 border-blue-200">
                     <h4 className="font-bold text-lg mb-4 text-blue-900">Risk Analysis</h4>
                     
-                    {/* Risk Score Gauge */}
                     <div className="mb-6">
                       <div className="flex justify-between items-center mb-2">
                         <span className="font-semibold text-gray-700">Overall Risk Score</span>
@@ -271,7 +331,6 @@ export default function ApplicationReview() {
                       </div>
                     </div>
 
-                    {/* Risk Components Breakdown */}
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
                       {app.riskComponents && (
                         <>
@@ -315,7 +374,6 @@ export default function ApplicationReview() {
                       )}
                     </div>
 
-                    {/* Risk Assessment Details */}
                     <div className="bg-white p-4 rounded-lg border border-blue-200">
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-3">
                         <div>
@@ -350,12 +408,10 @@ export default function ApplicationReview() {
                   </div>
                   )}
 
-                  {/* Medical Information with Documents */}
                   {(app.medicalHistory || app.preExistingConditions || app.currentMedications || (app.documents && app.documents.length > 0)) && (
                     <div className="bg-blue-50 p-4 rounded-lg mb-4 border border-blue-200">
                       <h4 className="font-semibold mb-3">Medical Information & Documents</h4>
                       
-                      {/* Medical History */}
                       {(app.preExistingConditions || app.currentMedications || app.medicalHistory) && (
                         <div className="mb-4 pb-4 border-b border-blue-200">
                           {app.preExistingConditions && (
@@ -370,7 +426,6 @@ export default function ApplicationReview() {
                         </div>
                       )}
 
-                      {/* Uploaded Documents */}
                       {app.documents && app.documents.length > 0 && (
                         <div>
                           <p className="font-semibold text-sm mb-3 text-blue-900">Uploaded Documents ({app.documents.length})</p>
@@ -387,7 +442,6 @@ export default function ApplicationReview() {
                                 <button 
                                   onClick={() => {
                                     if (doc.content) {
-                                      // Create a blob from base64 and download/view it
                                       try {
                                         const link = document.createElement('a');
                                         link.href = doc.content;
@@ -396,7 +450,6 @@ export default function ApplicationReview() {
                                         link.click();
                                         document.body.removeChild(link);
                                       } catch (err) {
-                                        // If download fails, try opening in new tab
                                         window.open(doc.content, '_blank');
                                       }
                                     } else {
@@ -419,11 +472,9 @@ export default function ApplicationReview() {
 
                   {reviewingId === app.id && app.status === 'pending' && (
                     <>
-                    {/* Premium Adjustment Section */}
                     <div className="bg-gradient-to-r from-green-50 to-emerald-50 p-5 rounded-lg mb-4 border-2 border-green-300">
                       <h4 className="font-bold text-lg mb-4 text-green-900">Premium Configuration</h4>
                       
-                      {/* Suggested Premium */}
                       <div className="bg-white p-4 rounded-lg mb-4 border border-green-200">
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                           <div>
@@ -447,7 +498,6 @@ export default function ApplicationReview() {
                         </div>
                       </div>
 
-                      {/* Final Premium Input */}
                       <div>
                         <label className="block text-sm font-semibold text-gray-700 mb-2">
                           Final Premium Amount (Editable)
@@ -481,7 +531,6 @@ export default function ApplicationReview() {
                       </div>
                     </div>
 
-                    {/* Decision Buttons */}
                     <div className="bg-blue-50 p-4 rounded-lg mb-4 border border-blue-200">
                       <p className="font-semibold mb-3">Make Underwriting Decision:</p>
                       <div className="flex gap-2 flex-wrap">

@@ -204,6 +204,10 @@ export default function ProfileSection() {
                     <p className="text-gray-500 text-xs uppercase font-bold tracking-wider">Date of Birth</p>
                     <p className="font-semibold">{user?.dob ? formatDate(user.dob) : 'Not provided'}</p>
                   </div>
+                  <div>
+                    <p className="text-gray-500 text-xs uppercase font-bold tracking-wider">Customer ID</p>
+                    <p className="font-semibold">{user?.id || 'N/A'}</p>
+                  </div>
                 </div>
               )}
             </div>

@@ -36,3 +36,25 @@ export const calculateAge = (dob) => {
   }
   return age;
 };
+
+// Validation helpers
+export const validateEmail = (value) => {
+  if (!value) return 'Email is required';
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!emailRegex.test(value)) return 'Please enter a valid email address';
+  return '';
+};
+
+export const validatePhone = (value) => {
+  if (!value) return 'Contact phone is required';
+  const digitsOnly = value.replace(/\D/g, '');
+  if (digitsOnly.length !== 10) return 'Contact number must be exactly 10 digits';
+  return '';
+};
+
+export const validateName = (value) => {
+  if (!value) return 'Name is required';
+  if (!/^[a-zA-Z\s]*$/.test(value)) return 'Name must contain only letters';
+  if (value.length > 15) return 'Name must not exceed 15 characters';
+  return '';
+};

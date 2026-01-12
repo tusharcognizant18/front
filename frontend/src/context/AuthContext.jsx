@@ -1,5 +1,3 @@
-//authcontext 
-
 import React, { createContext, useState, useEffect } from 'react';
 import { customerAPI, underwriterAPI, adminAPI } from '../utils/api';
 

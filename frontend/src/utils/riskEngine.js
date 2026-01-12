@@ -96,9 +96,292 @@ const assessClaimHistoryRisk = (customerId) => {
 };
 
 /**
- * Calculate comprehensive risk score
+ * Calculate comprehensive risk score based on insurance type and application data
  */
 export const calculateRiskScore = (applicationData, customerData) => {
+  const { productType } = applicationData;
+  
+  // Route to type-specific risk calculation
+  if (productType === 'motor') {
+    return calculateMotorRiskScore(applicationData, customerData);
+  } else if (productType === 'health') {
+    return calculateHealthRiskScore(applicationData, customerData);
+  } else if (productType === 'life') {
+    return calculateLifeRiskScore(applicationData, customerData);
+  }
+  
+  // Fallback
+  return calculateGeneralRiskScore(applicationData, customerData);
+};
+
+/**
+ * Calculate Motor Insurance Risk Score
+ */
+const calculateMotorRiskScore = (applicationData, customerData) => {
+  const {
+    driverAge,
+    drivingExperience,
+    licenseType,
+    vehicleAge,
+    vehicleCC,
+    vehicleIDV,
+    vehicleLocation,
+    claimFrequency,
+    drivingHistory
+  } = applicationData;
+
+  let score = 0;
+  const components = {};
+
+  // 1. Driver Age Risk (25%)
+  const driverAgeNum = parseInt(driverAge) || 0;
+  let driverAgeRisk = 0;
+  if (driverAgeNum < 20) driverAgeRisk = 40;
+  else if (driverAgeNum < 25) driverAgeRisk = 30;
+  else if (driverAgeNum < 35) driverAgeRisk = 15;
+  else if (driverAgeNum < 50) driverAgeRisk = 20;
+  else if (driverAgeNum < 60) driverAgeRisk = 25;
+  else driverAgeRisk = 35;
+  components.driverAgeRisk = driverAgeRisk;
+  score += driverAgeRisk * 0.25;
+
+  // 2. Driving Experience Risk (20%)
+  const expYears = parseInt(drivingExperience) || 0;
+  let expRisk = 0;
+  if (expYears < 1) expRisk = 45;
+  else if (expYears < 2) expRisk = 35;
+  else if (expYears < 5) expRisk = 25;
+  else if (expYears < 10) expRisk = 15;
+  else expRisk = 5;
+  components.drivingExperienceRisk = expRisk;
+  score += expRisk * 0.20;
+
+  // 3. License Type Risk (10%)
+  let licenseRisk = 15;
+  if (licenseType === '2-wheeler') licenseRisk = 30;
+  else if (licenseType === '4-wheeler') licenseRisk = 15;
+  else if (licenseType === 'commercial') licenseRisk = 25;
+  components.licenseTypeRisk = licenseRisk;
+  score += licenseRisk * 0.10;
+
+  // 4. Vehicle Age Risk (12%)
+  const vAge = parseInt(vehicleAge) || 0;
+  let vehicleAgeRisk = 0;
+  if (vAge < 1) vehicleAgeRisk = 10;
+  else if (vAge < 3) vehicleAgeRisk = 12;
+  else if (vAge < 7) vehicleAgeRisk = 18;
+  else if (vAge < 10) vehicleAgeRisk = 25;
+  else vAge < 15 ? (vehicleAgeRisk = 30) : (vehicleAgeRisk = 35);
+  components.vehicleAgeRisk = vehicleAgeRisk;
+  score += vehicleAgeRisk * 0.12;
+
+  // 5. Engine CC Risk (8%)
+  const cc = parseInt(vehicleCC) || 0;
+  let ccRisk = 0;
+  if (cc < 500) ccRisk = 10;
+  else if (cc < 1000) ccRisk = 15;
+  else if (cc < 1500) ccRisk = 20;
+  else ccRisk = 30;
+  components.engineCCRisk = ccRisk;
+  score += ccRisk * 0.08;
+
+  // 6. Claim Frequency Risk (15%)
+  const claims = parseInt(claimFrequency) || 0;
+  let claimRisk = 0;
+  if (claims === 0) claimRisk = 10; // Good NCB
+  else if (claims === 1) claimRisk = 20;
+  else if (claims === 2) claimRisk = 35;
+  else claimRisk = 50; // Multiple claims = high risk
+  components.claimFrequencyRisk = claimRisk;
+  score += claimRisk * 0.15;
+
+  // 7. Location Risk (10%)
+  let locationRisk = 15;
+  if (vehicleLocation === 'Zone A') locationRisk = 25; // High traffic urban
+  else if (vehicleLocation === 'Zone B') locationRisk = 10; // Rural/low traffic
+  components.locationRisk = locationRisk;
+  score += locationRisk * 0.10;
+
+  // Bonus/penalty for driving history quality
+  if (drivingHistory && drivingHistory.toLowerCase().includes('accident')) {
+    score += 10; // Penalty for past accidents
+  }
+
+  return {
+    score: Math.min(100, Math.round(score)),
+    components,
+    insuranceType: 'motor'
+  };
+};
+
+/**
+ * Calculate Health Insurance Risk Score
+ */
+const calculateHealthRiskScore = (applicationData, customerData) => {
+  const {
+    weight,
+    height,
+    bmi,
+    age,
+    lifestyleHabits,
+    medicalHistory,
+    preExistingConditions,
+    currentMedications,
+    location
+  } = applicationData;
+
+  const { dob } = customerData;
+  const userAge = age || calculateAge(dob);
+
+  let score = 0;
+  const components = {};
+
+  // 1. Age Risk (20%)
+  let ageRisk = assessAgeRisk(userAge);
+  components.ageRisk = ageRisk;
+  score += ageRisk * 0.20;
+
+  // 2. BMI Risk (25%)
+  let bmiRisk = 0;
+  const bmiValue = parseFloat(bmi) || 0;
+  if (bmiValue < 18.5) bmiRisk = 20; // Underweight
+  else if (bmiValue < 25) bmiRisk = 5; // Healthy weight
+  else if (bmiValue < 30) bmiRisk = 15; // Overweight
+  else if (bmiValue < 35) bmiRisk = 25; // Obese Class 1
+  else bmiRisk = 40; // Obese Class 2+
+  components.bmiRisk = bmiRisk;
+  score += bmiRisk * 0.25;
+
+  // 3. Pre-existing Conditions Risk (30%)
+  let conditionRisk = 0;
+  if (preExistingConditions) {
+    const conditions = preExistingConditions.toLowerCase();
+    if (conditions.includes('diabetes')) conditionRisk += 25;
+    if (conditions.includes('hypertension') || conditions.includes('high blood pressure')) conditionRisk += 20;
+    if (conditions.includes('heart') || conditions.includes('cardiac')) conditionRisk += 35;
+    if (conditions.includes('cancer')) conditionRisk += 40;
+    if (conditions.includes('stroke')) conditionRisk += 30;
+    if (conditions.includes('asthma')) conditionRisk += 15;
+    if (conditions.includes('kidney')) conditionRisk += 25;
+    if (conditions.includes('liver')) conditionRisk += 25;
+    conditionRisk = Math.min(conditionRisk, 50); // Cap at 50
+  }
+  components.preExistingConditionsRisk = conditionRisk;
+  score += conditionRisk * 0.30;
+
+  // 4. Lifestyle Risk (15%)
+  let lifestyleRisk = 0;
+  if (lifestyleHabits) {
+    const habits = lifestyleHabits.toLowerCase();
+    if (habits.includes('smoker') || habits.includes('smoking')) lifestyleRisk += 20;
+    if (habits.includes('alcohol') || habits.includes('drink')) lifestyleRisk += 15;
+    if (habits.includes('sedentary') || habits.includes('inactive')) lifestyleRisk += 10;
+    lifestyleRisk = Math.min(lifestyleRisk, 40);
+  }
+  components.lifestyleRisk = lifestyleRisk;
+  score += lifestyleRisk * 0.15;
+
+  // 5. Medical History Risk (10%)
+  let historyRisk = assessHealthRisk(medicalHistory, preExistingConditions, currentMedications);
+  components.medicalHistoryRisk = historyRisk;
+  score += historyRisk * 0.10;
+
+  return {
+    score: Math.min(100, Math.round(score)),
+    components,
+    insuranceType: 'health',
+    bmi: bmiValue
+  };
+};
+
+/**
+ * Calculate Life Insurance Risk Score
+ */
+const calculateLifeRiskScore = (applicationData, customerData) => {
+  const {
+    occupation,
+    familyHistory,
+    tobaccoUse,
+    sumAssured,
+    monthlyIncome,
+    age,
+    medicalHistory,
+    preExistingConditions
+  } = applicationData;
+
+  const { dob } = customerData;
+  const userAge = age || calculateAge(dob);
+
+  let score = 0;
+  const components = {};
+
+  // 1. Age Risk (20%)
+  let ageRisk = assessAgeRisk(userAge);
+  components.ageRisk = ageRisk;
+  score += ageRisk * 0.20;
+
+  // 2. Tobacco Use Risk (20%)
+  let tobaccoRisk = tobaccoUse ? 35 : 5;
+  components.tobaccoRisk = tobaccoRisk;
+  score += tobaccoRisk * 0.20;
+
+  // 3. Family History Risk (20%)
+  let familyRisk = 0;
+  if (familyHistory) {
+    const history = familyHistory.toLowerCase();
+    if (history.includes('early heart disease') || history.includes('early death')) familyRisk = 35;
+    else if (history.includes('heart disease') || history.includes('cardiac')) familyRisk = 25;
+    else if (history.includes('cancer')) familyRisk = 30;
+    else if (history.includes('diabetes')) familyRisk = 15;
+    else if (history.includes('stroke')) familyRisk = 20;
+    else familyRisk = 10;
+  }
+  components.familyHistoryRisk = familyRisk;
+  score += familyRisk * 0.20;
+
+  // 4. Occupation Risk (15%)
+  let occupationRisk = 10;
+  if (occupation) {
+    const occ = occupation.toLowerCase();
+    if (occ.includes('construction') || occ.includes('mining') || occ.includes('pilot')) occupationRisk = 35;
+    else if (occ.includes('military') || occ.includes('law enforcement')) occupationRisk = 25;
+    else if (occ.includes('driver') || occ.includes('delivery')) occupationRisk = 20;
+    else if (occ.includes('office') || occ.includes('professional')) occupationRisk = 5;
+    else occupationRisk = 10;
+  }
+  components.occupationRisk = occupationRisk;
+  score += occupationRisk * 0.15;
+
+  // 5. Income vs Sum Assured Risk (15%)
+  let incomeRisk = 0;
+  const income = parseInt(monthlyIncome) || 0;
+  const cover = parseInt(sumAssured) || 0;
+  if (income > 0 && cover > 0) {
+    const incomeToRatio = cover / (income * 12);
+    if (incomeToRatio > 50) incomeRisk = 30; // Asking for too much coverage
+    else if (incomeToRatio > 20) incomeRisk = 20;
+    else if (incomeToRatio > 10) incomeRisk = 10;
+    else incomeRisk = 5;
+  }
+  components.incomeRisk = incomeRisk;
+  score += incomeRisk * 0.15;
+
+  // 6. Medical History Risk (10%)
+  let medicalRisk = assessHealthRisk(medicalHistory, preExistingConditions, null);
+  components.medicalHistoryRisk = medicalRisk;
+  score += medicalRisk * 0.10;
+
+  return {
+    score: Math.min(100, Math.round(score)),
+    components,
+    insuranceType: 'life'
+  };
+};
+
+/**
+ * Calculate General Risk Score (Fallback)
+ */
+const calculateGeneralRiskScore = (applicationData, customerData) => {
   const {
     productType,
     medicalHistory,

@@ -21,9 +21,6 @@ export default function AnalyticsCharts() {
         const appsRes = await applicationAPI.getAll();
         const customersRes = await customerAPI.getAll();
         let appsList = appsRes.data || [];
-        const customers = customersRes.data || [];
-
-        // FILTER TO ONLY 2 APPLICATIONS
         appsList = appsList.slice(0, 2);
 
         setApps(appsList);
@@ -57,7 +54,7 @@ export default function AnalyticsCharts() {
         const avgRiskScore = appsList.length > 0
           ? Math.round(appsList.reduce((sum, a) => sum + (a.riskScore || 0), 0) / appsList.length)
           : 0;
-        
+       
         const approvalRate = appsList.length > 0
           ? Math.round((approved / appsList.length) * 100)
           : 0;
@@ -118,39 +115,7 @@ export default function AnalyticsCharts() {
       .filter(d => d.applications > 0);
   };
 
-  // Export as CSV
-  const exportToCSV = () => {
-    if (apps.length === 0) {
-      alert('No data to export');
-      return;
-    }
-
-    const headers = ['Name', 'Email', 'Status', 'Risk Score', 'Applied Date', 'Premium', 'Insurance Type'];
-    const csvContent = [
-      headers.join(','),
-      ...apps.map(app =>
-        [
-          `"${app.name}"`,
-          `"${app.email}"`,
-          app.status,
-          app.riskScore,
-          app.appliedDate || app.createdAt,
-          app.premium,
-          app.insuranceType
-        ].join(',')
-      )
-    ].join('\n');
-
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const link = document.createElement('a');
-    const url = URL.createObjectURL(blob);
-    link.setAttribute('href', url);
-    link.setAttribute('download', `applications-report-${new Date().toISOString().split('T')[0]}.csv`);
-    link.style.visibility = 'hidden';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
+  // Export as CSV (Removed)
 
   // Export as Excel
   const exportToExcel = () => {
@@ -160,31 +125,27 @@ export default function AnalyticsCharts() {
     }
 
     let excelContent = '<html><head><meta charset="UTF-8"></head><body>';
-    excelContent += '<h2>Applications Report</h2>';
-    excelContent += `<p>Generated on: ${new Date().toLocaleDateString()}</p>`;
-    excelContent += `<p>Total Applications: ${apps.length}</p>`;
-    excelContent += '<h3>Summary Metrics</h3>';
-    excelContent += '<ul>';
-    excelContent += `<li>Average Risk Score: ${chartData.riskMetrics.avgRiskScore}</li>`;
-    excelContent += `<li>Approval Rate: ${chartData.riskMetrics.approvalRate}%</li>`;
-    excelContent += `<li>High-Risk Count: ${chartData.riskMetrics.highRiskCount}</li>`;
-    excelContent += `<li>High-Risk Percentage: ${chartData.riskMetrics.highRiskPercent}%</li>`;
-    excelContent += '</ul>';
-    excelContent += '<h3>Application Details</h3>';
-    excelContent += '<table border="1" cellpadding="10">';
-    excelContent += '<tr style="background-color: #5968ff; color: white;">';
-    excelContent += '<th>Name</th><th>Email</th><th>Status</th><th>Risk Score</th><th>Applied Date</th><th>Premium</th><th>Insurance Type</th>';
+    excelContent += '<table border="1" cellpadding="10" style="border-collapse: collapse; width: 100%; font-family: Arial, sans-serif;">';
+    excelContent += '<tr style="background-color: #5968ff; color: white; font-weight: bold;">';
+    excelContent += '<th style="border: 1px solid #000; padding: 8px;">Name</th>';
+    excelContent += '<th style="border: 1px solid #000; padding: 8px;">Email</th>';
+    excelContent += '<th style="border: 1px solid #000; padding: 8px;">Status</th>';
+    excelContent += '<th style="border: 1px solid #000; padding: 8px;">Risk Score</th>';
+    excelContent += '<th style="border: 1px solid #000; padding: 8px;">Applied Date</th>';
+    excelContent += '<th style="border: 1px solid #000; padding: 8px;">Premium</th>';
+    excelContent += '<th style="border: 1px solid #000; padding: 8px;">Insurance Type</th>';
     excelContent += '</tr>';
 
-    apps.forEach(app => {
-      excelContent += '<tr>';
-      excelContent += `<td>${app.name}</td>`;
-      excelContent += `<td>${app.email}</td>`;
-      excelContent += `<td>${app.status}</td>`;
-      excelContent += `<td>${app.riskScore}</td>`;
-      excelContent += `<td>${app.appliedDate || app.createdAt}</td>`;
-      excelContent += `<td>${app.premium}</td>`;
-      excelContent += `<td>${app.insuranceType}</td>`;
+    apps.forEach((app, index) => {
+      const bgColor = index % 2 === 0 ? '#ffffff' : '#f8f9ff';
+      excelContent += `<tr style="background-color: ${bgColor};">`;
+      excelContent += `<td style="border: 1px solid #ddd; padding: 8px;">${app.name || 'N/A'}</td>`;
+      excelContent += `<td style="border: 1px solid #ddd; padding: 8px;">${app.email || 'N/A'}</td>`;
+      excelContent += `<td style="border: 1px solid #ddd; padding: 8px;">${app.status || 'N/A'}</td>`;
+      excelContent += `<td style="border: 1px solid #ddd; padding: 8px; text-align: center;">${app.riskScore || 0}</td>`;
+      excelContent += `<td style="border: 1px solid #ddd; padding: 8px;">${new Date(app.appliedDate || app.createdAt).toLocaleDateString()}</td>`;
+      excelContent += `<td style="border: 1px solid #ddd; padding: 8px; text-align: right;">₹${(app.premium || 0).toLocaleString()}</td>`;
+      excelContent += `<td style="border: 1px solid #ddd; padding: 8px;">${app.insuranceType || app.productType || 'N/A'}</td>`;
       excelContent += '</tr>';
     });
 
@@ -199,6 +160,7 @@ export default function AnalyticsCharts() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   // Export as PDF
@@ -208,54 +170,86 @@ export default function AnalyticsCharts() {
       return;
     }
 
-    let pdfContent = 'APPLICATIONS REPORT\n';
-    pdfContent += '='.repeat(100) + '\n\n';
-    pdfContent += `Generated on: ${new Date().toLocaleDateString()}\n`;
-    pdfContent += `Total Applications: ${apps.length}\n\n`;
-
-    pdfContent += 'SUMMARY METRICS:\n';
-    pdfContent += '-'.repeat(100) + '\n';
-    pdfContent += `Average Risk Score: ${chartData.riskMetrics.avgRiskScore}\n`;
-    pdfContent += `Approval Rate: ${chartData.riskMetrics.approvalRate}%\n`;
-    pdfContent += `High-Risk Count: ${chartData.riskMetrics.highRiskCount}\n`;
-    pdfContent += `High-Risk Percentage: ${chartData.riskMetrics.highRiskPercent}%\n`;
-    pdfContent += `Total Applications Analyzed: ${chartData.riskMetrics.totalApplied}\n\n`;
-
-    pdfContent += 'STATUS DISTRIBUTION:\n';
-    pdfContent += '-'.repeat(100) + '\n';
-    chartData.statusData.forEach(status => {
-      pdfContent += `${status.name}: ${status.value}\n`;
-    });
-    pdfContent += '\n';
-
-    pdfContent += 'RISK DISTRIBUTION:\n';
-    pdfContent += '-'.repeat(100) + '\n';
-    chartData.riskData.forEach(risk => {
-      pdfContent += `${risk.name}: ${risk.value}\n`;
-    });
-    pdfContent += '\n';
-
-    pdfContent += 'APPLICATIONS DETAILS:\n';
-    pdfContent += '-'.repeat(100) + '\n';
-    pdfContent += `${'Name'.padEnd(20)} | ${'Email'.padEnd(25)} | ${'Status'.padEnd(12)} | ${'Risk'.padEnd(6)} | ${'Premium'.padEnd(10)}\n`;
-    pdfContent += '-'.repeat(100) + '\n';
-
-    apps.forEach(app => {
-      pdfContent += `${(app.name || '').padEnd(20)} | ${(app.email || '').padEnd(25)} | ${(app.status || '').padEnd(12)} | ${(app.riskScore || '0').toString().padEnd(6)} | ${(app.premium || '0').toString().padEnd(10)}\n`;
-    });
-
-    pdfContent += '\n' + '='.repeat(100) + '\n';
-    pdfContent += 'End of Report\n';
-
-    const blob = new Blob([pdfContent], { type: 'text/plain;charset=utf-8;' });
-    const link = document.createElement('a');
-    const url = URL.createObjectURL(blob);
-    link.setAttribute('href', url);
-    link.setAttribute('download', `applications-report-${new Date().toISOString().split('T')[0]}.pdf`);
-    link.style.visibility = 'hidden';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    const printWindow = window.open('', '', 'width=900,height=700');
+    let htmlContent = `
+      <html>
+        <head>
+          <meta charset="utf-8">
+          <title>RiskGuard Applications Report</title>
+          <style>
+            * { margin: 0; padding: 0; box-sizing: border-box; }
+            body { font-family: Arial, sans-serif; line-height: 1.4; color: #333; }
+            .container { padding: 20px; max-width: 100%; }
+            .header { text-align: center; border-bottom: 2px solid #5968ff; padding-bottom: 15px; margin-bottom: 20px; }
+            .logo { font-size: 24px; font-weight: bold; color: #5968ff; }
+            .subtitle { font-size: 14px; color: #666; }
+            .date { font-size: 11px; color: #999; }
+            
+            table { width: 100%; border-collapse: collapse; margin: 20px 0; font-size: 12px; }
+            th { background-color: #5968ff; color: white; padding: 10px; text-align: left; font-weight: bold; }
+            td { padding: 8px 10px; border-bottom: 1px solid #ddd; }
+            tr:nth-child(even) { background-color: #f8f9ff; }
+            
+            .status { display: inline-block; padding: 3px 6px; border-radius: 3px; font-size: 10px; font-weight: bold; }
+            .pending { background-color: #fff3cd; color: #856404; }
+            .approved { background-color: #d4edda; color: #155724; }
+            .rejected { background-color: #f8d7da; color: #721c24; }
+            
+            .footer { margin-top: 20px; padding-top: 10px; border-top: 1px solid #ddd; text-align: center; font-size: 10px; color: #999; }
+            
+            @media print {
+              body { margin: 0; padding: 0; }
+            }
+          </style>
+        </head>
+        <body>
+          <div class="container">
+            <div class="header">
+              <div class="logo">RiskGuard Insurance</div>
+              <div class="subtitle">Applications Report</div>
+              <div class="date">Generated: ${new Date().toLocaleString()}</div>
+            </div>
+            
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Status</th>
+                  <th>Risk Score</th>
+                  <th>Type</th>
+                  <th>Date</th>
+                  <th>Premium</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${apps.map(app => `<tr>
+                  <td>${app.name || 'N/A'}</td>
+                  <td>${app.email || 'N/A'}</td>
+                  <td><span class="status ${(app.status || 'pending').toLowerCase()}">${(app.status || 'pending').toUpperCase()}</span></td>
+                  <td>${app.riskScore || 0}</td>
+                  <td>${(app.insuranceType || app.productType || 'N/A').toUpperCase()}</td>
+                  <td>${new Date(app.appliedDate || app.createdAt).toLocaleDateString()}</td>
+                  <td>₹${(app.premium || 0).toLocaleString()}</td>
+                </tr>`).join('')}
+              </tbody>
+            </table>
+            
+            <div class="footer">
+              <p>&copy; 2026 RiskGuard Insurance. All rights reserved.</p>
+              <p>This is a confidential document.</p>
+            </div>
+          </div>
+        </body>
+      </html>
+    `;
+    
+    printWindow.document.write(htmlContent);
+    printWindow.document.close();
+    printWindow.focus();
+    setTimeout(() => {
+      printWindow.print();
+    }, 250);
   };
 
   if (loading) return <div className="text-center py-8">Loading analytics...</div>;
@@ -389,7 +383,6 @@ export default function AnalyticsCharts() {
         <div className="card-body">
           <div className="flex gap-2 flex-wrap">
             <button onClick={exportToPDF} className="btn-primary">Export as PDF</button>
-            <button onClick={exportToCSV} className="btn-secondary">Export as CSV</button>
             <button onClick={exportToExcel} className="btn-secondary">Export as Excel</button>
           </div>
         </div>
