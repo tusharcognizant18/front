@@ -48,6 +48,22 @@ export default function Payment() {
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
+  const isFormValid = () => {
+    if (method === 'card') {
+      return formData.card && formData.card.length === 16 && 
+             formData.holder && formData.holder.trim() &&
+             formData.exp && formData.exp.trim() &&
+             formData.cvv && formData.cvv.length >= 3;
+    } else if (method === 'upi') {
+      return formData.upi && formData.upi.includes('@') && formData.upi.trim();
+    } else if (method === 'bank') {
+      return formData.account && formData.account.trim() &&
+             formData.ifsc && formData.ifsc.trim() &&
+             formData.holder && formData.holder.trim();
+    }
+    return false;
+  };
+
   const validateForm = () => {
     if (method === 'card') {
       if (!formData.card || formData.card.length !== 16) return 'Card number must be 16 digits';
@@ -143,11 +159,23 @@ export default function Payment() {
           {step === 'details' && method === 'card' && (
             <div className="space-y-3">
               <h2 className="font-bold text-gray-800 mb-3">Card Details</h2>
-              <input type="text" name="card" placeholder="Card Number" maxLength="16" onChange={handleInputChange} className="w-full px-3 py-2 border rounded" />
-              <input type="text" name="holder" placeholder="Cardholder Name" onChange={handleInputChange} className="w-full px-3 py-2 border rounded" />
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1">Card Number *</label>
+                <input type="text" name="card" placeholder="1234 5678 9012 3456" maxLength="16" onChange={handleInputChange} className="w-full px-3 py-2 border rounded" />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1">Cardholder Name *</label>
+                <input type="text" name="holder" placeholder="John Doe" onChange={handleInputChange} className="w-full px-3 py-2 border rounded" />
+              </div>
               <div className="grid grid-cols-2 gap-2">
-                <input type="text" name="exp" placeholder="MM/YY" maxLength="5" onChange={handleInputChange} className="px-3 py-2 border rounded" />
-                <input type="text" name="cvv" placeholder="CVV" maxLength="4" onChange={handleInputChange} className="px-3 py-2 border rounded" />
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-1">Expiry Date *</label>
+                  <input type="text" name="exp" placeholder="MM/YY" maxLength="5" onChange={handleInputChange} className="w-full px-3 py-2 border rounded" />
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-1">CVV *</label>
+                  <input type="text" name="cvv" placeholder="123" maxLength="4" onChange={handleInputChange} className="w-full px-3 py-2 border rounded" />
+                </div>
               </div>
             </div>
           )}
@@ -156,7 +184,10 @@ export default function Payment() {
           {step === 'details' && method === 'upi' && (
             <div className="space-y-3">
               <h2 className="font-bold text-gray-800 mb-3">UPI - {upiProvider === 'google-pay' ? 'Google Pay' : upiProvider === 'phonepe' ? 'PhonePe' : 'Paytm'}</h2>
-              <input type="email" name="upi" placeholder="name@upi" onChange={handleInputChange} className="w-full px-3 py-2 border rounded" />
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1">UPI ID *</label>
+                <input type="email" name="upi" placeholder="name@upi" onChange={handleInputChange} className="w-full px-3 py-2 border rounded" />
+              </div>
             </div>
           )}
 
@@ -164,9 +195,18 @@ export default function Payment() {
           {step === 'details' && method === 'bank' && (
             <div className="space-y-3">
               <h2 className="font-bold text-gray-800 mb-3">Bank Details</h2>
-              <input type="text" name="account" placeholder="Account Number" onChange={handleInputChange} className="w-full px-3 py-2 border rounded" />
-              <input type="text" name="ifsc" placeholder="IFSC Code" onChange={handleInputChange} className="w-full px-3 py-2 border rounded" />
-              <input type="text" name="holder" placeholder="Account Holder" onChange={handleInputChange} className="w-full px-3 py-2 border rounded" />
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1">Account Number *</label>
+                <input type="text" name="account" placeholder="1234567890123456" onChange={handleInputChange} className="w-full px-3 py-2 border rounded" />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1">IFSC Code *</label>
+                <input type="text" name="ifsc" placeholder="SBIN0001234" onChange={handleInputChange} className="w-full px-3 py-2 border rounded" />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1">Account Holder Name *</label>
+                <input type="text" name="holder" placeholder="John Doe" onChange={handleInputChange} className="w-full px-3 py-2 border rounded" />
+              </div>
             </div>
           )}
         </div>
@@ -177,14 +217,15 @@ export default function Payment() {
             <>
               <button 
                 onClick={() => method === 'upi' && upiProvider ? setStep('upi-provider') : setStep('method')} 
-                className="flex-1 px-3 py-2 border-2 border-gray-300 rounded hover:bg-gray-50 font-semibold"
+                className="flex-1 px-3 py-2 border-2 border-gray-400 rounded hover:bg-gray-100 font-semibold text-gray-700 transition"
               >
                 Back
               </button>
               <button 
                 onClick={handlePay} 
-                disabled={processing} 
-                className="flex-1 px-3 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50 font-bold"
+                disabled={processing || !isFormValid()} 
+                className="flex-1 px-3 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed font-bold transition"
+                title={!isFormValid() ? "Please fill all required fields" : ""}
               >
                 {processing ? 'Processing...' : `Pay ₹${policy.premium}`}
               </button>
@@ -193,7 +234,7 @@ export default function Payment() {
           {step !== 'details' && (
             <button 
               onClick={() => navigate(-1)} 
-              className="w-full px-3 py-2 border-2 border-gray-300 rounded hover:bg-gray-50 font-semibold"
+              className="w-full px-3 py-2 border-2 border-gray-400 rounded hover:bg-gray-100 font-semibold text-gray-700 transition"
             >
               Close
             </button>
