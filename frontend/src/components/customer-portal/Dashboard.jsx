@@ -23,14 +23,31 @@ export default function Dashboard() {
           policyAPI.getByCustomer(user.id)
         ]);
         
+        const rawApps = appsRes.data || [];
         const rawPolicies = policiesRes.data || [];
-        setApplications(appsRes.data || []);
+        
+        setApplications(rawApps);
         setPolicies(rawPolicies);
         
-        const storageKey = `paid_policies_user_${user.id}`;
-        const paidPolicyIds = JSON.parse(localStorage.getItem(storageKey) || '[]');
-        const dues = rawPolicies.filter(p => !paidPolicyIds.includes(p.id));
-        setUnpaidPolicies(dues);
+        // Get approved applications that don't have paid policies yet
+        const approvedApps = rawApps.filter(a => a.status === 'approved');
+        
+        // Filter unpaid policies - only show those with status !== 'paid'
+        const unpaid = rawPolicies.filter(p => p.status !== 'paid');
+        
+        // If no policies exist but there are approved apps, show pending for those
+        if (unpaid.length === 0 && approvedApps.length > 0) {
+          const pendingPayments = approvedApps.map(app => ({
+            id: `POL-${app.id}`,
+            customerId: user.id,
+            productType: app.insuranceType || app.productType,
+            premium: app.premium,
+            status: 'pending'
+          }));
+          setUnpaidPolicies(pendingPayments);
+        } else {
+          setUnpaidPolicies(unpaid);
+        }
       }
     } catch (err) {
       console.error('Error loading dashboard:', err);
@@ -40,25 +57,23 @@ export default function Dashboard() {
   };
 
   const getAppStatusInfo = (app) => {
-    const storageKey = `paid_policies_user_${user.id}`;
-    const paidPolicyIds = JSON.parse(localStorage.getItem(storageKey) || '[]');
-    const policyIdToCheck = `POL-${app.id}`;
-    const isPaid = paidPolicyIds.includes(policyIdToCheck);
-
     if (app.status === 'rejected') return { label: 'Rejected', class: 'bg-red-100 text-red-800' };
     if (app.status === 'pending') return { label: 'Yet to be Approved', class: 'bg-gray-100 text-gray-800' };
-    if (app.status === 'approved') {
-      return isPaid 
-        ? { label: 'Paid', class: 'bg-green-100 text-green-800' }
-        : { label: 'Pending', class: 'bg-yellow-100 text-yellow-800' };
-    }
+    if (app.status === 'approved') return { label: 'Approved', class: 'bg-green-100 text-green-800' };
     return { label: app.status, class: 'bg-blue-100 text-blue-800' };
   };
 
   const filteredApplications = applications.filter(app => {
     if (filterStatus === 'all') return true;
-    return getAppStatusInfo(app).label.toLowerCase() === filterStatus.toLowerCase();
+    if (filterStatus === 'approved') return app.status === 'approved';
+    if (filterStatus === 'pending') return app.status === 'pending';
+    if (filterStatus === 'rejected') return app.status === 'rejected';
+    return true;
   });
+
+  const filteredPolicies = (filterStatus === 'paid' || filterStatus === 'all')
+    ? policies.filter(p => p.status === 'paid')
+    : [];
 
   const stats = {
     totalApps: applications.length,
@@ -103,7 +118,7 @@ export default function Dashboard() {
                     <div>
                       <p className="text-xs font-bold text-amber-700 uppercase tracking-wider">{policy.productType}</p>
                       <p className="text-sm font-semibold text-gray-700 mt-1">ID: {policy.id}</p>
-                      <p className="text-2xl font-black text-gray-900 mt-2">₹{policy.premium}</p>
+                      <p className="text-2xl font-black text-gray-900 mt-2">₹{typeof policy.premium === 'object' ? policy.premium.finalPremium : policy.premium}</p>
                     </div>
                     <span className="bg-amber-100 text-amber-700 text-[10px] font-black px-2 py-1 rounded uppercase">Pending</span>
                   </div>
@@ -137,46 +152,95 @@ export default function Dashboard() {
               className="border rounded px-3 py-1 text-sm outline-none focus:ring-2 focus:ring-primary/20"
             >
               <option value="all">All Status</option>
+              <option value="approved">Approved</option>
+              <option value="pending">Yet to be Approved</option>
               <option value="paid">Paid</option>
-              <option value="pending payment">Pending Payment</option>
-              <option value="yet to be approved">Yet to be Approved</option>
               <option value="rejected">Rejected</option>
             </select>
           </div>
         </div>
         <div className="card-body">
-          {filteredApplications.length === 0 ? (
-            <p className="text-gray-600 text-center py-4">No applications found matching this filter.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr className="text-left border-b">
-                    <th className="pb-3">Product</th>
-                    <th className="hidden sm:table-cell pb-3">Applied Date</th>
-                    <th className="pb-3">Status</th>
-                    <th className="hidden md:table-cell pb-3">Premium</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredApplications.slice(0, 10).map(app => {
-                    const status = getAppStatusInfo(app);
-                    return (
-                      <tr key={app.id} className="border-b last:border-0 hover:bg-gray-50">
-                        <td className="py-4 font-semibold">{app.productType}</td>
-                        <td className="hidden sm:table-cell py-4 text-sm text-gray-600">{app.appliedDate}</td>
+          {filterStatus === 'paid' ? (
+            // Display only paid policies
+            filteredPolicies.length === 0 ? (
+              <p className="text-gray-600 text-center py-4">No paid policies found.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead>
+                    <tr className="text-left border-b">
+                      <th className="pb-3">Policy Type</th>
+                      <th className="hidden sm:table-cell pb-3">Policy ID</th>
+                      <th className="pb-3">Status</th>
+                      <th className="hidden md:table-cell pb-3">Premium</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredPolicies.slice(0, 10).map(policy => (
+                      <tr key={policy.id} className="border-b last:border-0 hover:bg-gray-50">
+                        <td className="py-4 font-semibold">{policy.productType || policy.insuranceType}</td>
+                        <td className="hidden sm:table-cell py-4 text-sm text-gray-600">{policy.id}</td>
                         <td className="py-4">
-                          <span className={`${status.class} text-xs px-2 py-1 rounded font-bold uppercase`}>
-                            {status.label}
+                          <span className="bg-green-100 text-green-800 text-xs px-2 py-1 rounded font-bold uppercase">
+                            Paid
                           </span>
                         </td>
-                        <td className="hidden md:table-cell py-4">₹{app.premium}</td>
+                        <td className="hidden md:table-cell py-4">₹{typeof policy.premium === 'object' ? policy.premium.finalPremium : policy.premium}</td>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )
+          ) : (
+            // Display applications for other filters (including "All Status")
+            filteredApplications.length === 0 && filteredPolicies.length === 0 ? (
+              <p className="text-gray-600 text-center py-4">No data found matching this filter.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead>
+                    <tr className="text-left border-b">
+                      <th className="pb-3">Product</th>
+                      <th className="hidden sm:table-cell pb-3">Applied Date / Policy ID</th>
+                      <th className="pb-3">Status</th>
+                      <th className="hidden md:table-cell pb-3">Premium</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredApplications.slice(0, 10).map(app => {
+                      const status = getAppStatusInfo(app);
+                      return (
+                        <tr key={app.id} className="border-b last:border-0 hover:bg-gray-50">
+                          <td className="py-4 font-semibold">{app.productType}</td>
+                          <td className="hidden sm:table-cell py-4 text-sm text-gray-600">{app.appliedDate}</td>
+                          <td className="py-4">
+                            <span className={`${status.class} text-xs px-2 py-1 rounded font-bold uppercase`}>
+                              {status.label}
+                            </span>
+                          </td>
+                          <td className="hidden md:table-cell py-4">₹{typeof app.premium === 'object' ? app.premium.finalPremium : app.premium}</td>
+                        </tr>
+                      );
+                    })}
+                    {filterStatus === 'all' && filteredPolicies.length > 0 && (
+                      filteredPolicies.slice(0, 10).map(policy => (
+                        <tr key={`policy-${policy.id}`} className="border-b last:border-0 hover:bg-gray-50">
+                          <td className="py-4 font-semibold">{policy.productType || policy.insuranceType}</td>
+                          <td className="hidden sm:table-cell py-4 text-sm text-gray-600">{policy.id}</td>
+                          <td className="py-4">
+                            <span className="bg-green-100 text-green-800 text-xs px-2 py-1 rounded font-bold uppercase">
+                              Paid
+                            </span>
+                          </td>
+                          <td className="hidden md:table-cell py-4">₹{typeof policy.premium === 'object' ? policy.premium.finalPremium : policy.premium}</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            )
           )}
         </div>
       </div>

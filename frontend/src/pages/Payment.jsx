@@ -165,7 +165,7 @@ export default function Payment() {
               </div>
               <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-1">Cardholder Name *</label>
-                <input type="text" name="holder" placeholder="John Doe" onChange={handleInputChange} className="w-full px-3 py-2 border rounded" />
+                <input type="text" name="holder" placeholder="Enter your name as per card" onChange={handleInputChange} className="w-full px-3 py-2 border rounded" />
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>

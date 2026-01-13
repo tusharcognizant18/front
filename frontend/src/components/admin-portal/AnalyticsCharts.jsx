@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { applicationAPI, customerAPI } from '../../utils/api';
+import { getPremiumValue } from '../../utils/helpers';
 import {
   BarChart, Bar, LineChart, Line, PieChart, Pie, Cell,
   XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer
@@ -21,7 +22,6 @@ export default function AnalyticsCharts() {
         const appsRes = await applicationAPI.getAll();
         const customersRes = await customerAPI.getAll();
         let appsList = appsRes.data || [];
-        appsList = appsList.slice(0, 2);
 
         setApps(appsList);
 
@@ -144,7 +144,7 @@ export default function AnalyticsCharts() {
       excelContent += `<td style="border: 1px solid #ddd; padding: 8px;">${app.status || 'N/A'}</td>`;
       excelContent += `<td style="border: 1px solid #ddd; padding: 8px; text-align: center;">${app.riskScore || 0}</td>`;
       excelContent += `<td style="border: 1px solid #ddd; padding: 8px;">${new Date(app.appliedDate || app.createdAt).toLocaleDateString()}</td>`;
-      excelContent += `<td style="border: 1px solid #ddd; padding: 8px; text-align: right;">₹${(app.premium || 0).toLocaleString()}</td>`;
+      excelContent += `<td style="border: 1px solid #ddd; padding: 8px; text-align: right;">₹${(getPremiumValue(app.premium) || 0).toLocaleString()}</td>`;
       excelContent += `<td style="border: 1px solid #ddd; padding: 8px;">${app.insuranceType || app.productType || 'N/A'}</td>`;
       excelContent += '</tr>';
     });
@@ -230,7 +230,7 @@ export default function AnalyticsCharts() {
                   <td>${app.riskScore || 0}</td>
                   <td>${(app.insuranceType || app.productType || 'N/A').toUpperCase()}</td>
                   <td>${new Date(app.appliedDate || app.createdAt).toLocaleDateString()}</td>
-                  <td>₹${(app.premium || 0).toLocaleString()}</td>
+                  <td>₹${(getPremiumValue(app.premium) || 0).toLocaleString()}</td>
                 </tr>`).join('')}
               </tbody>
             </table>
@@ -257,7 +257,7 @@ export default function AnalyticsCharts() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl md:text-3xl font-bold">Reports & Analytics</h1>
-      <p className="text-gray-600">Displaying data for 2 applications</p>
+      <p className="text-gray-600">Displaying data for {apps.length} applications</p>
 
       {/* Status Distribution */}
       <div className="card">

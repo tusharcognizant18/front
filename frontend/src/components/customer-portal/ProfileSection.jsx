@@ -91,8 +91,16 @@ export default function ProfileSection() {
   const handleSave = async (e) => {
     e.preventDefault();
     try {
-      await customerAPI.update(user.id, formData);
-      updateUser({ ...user, ...formData });
+      // Merge updated fields with all existing user data to preserve password and other fields
+      const updateData = {
+        ...user,
+        name: formData.name,
+        email: formData.email,
+        phone: formData.phone,
+        dob: formData.dob
+      };
+      await customerAPI.update(user.id, updateData);
+      updateUser(updateData);
       setEditMode(false);
       setErrors({});
       alert('Profile updated successfully!');

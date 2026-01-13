@@ -1,21 +1,33 @@
+ 
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import Header from '../components/common/Header';
 import Footer from '../components/common/Footer';
-import { validateForm } from '../utils/validators';
+import { useForm } from 'react-hook-form';
+ 
+// Email regex
+const emailRegex = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+ 
+// Password regex: 8+ chars, 1 uppercase, 1 lowercase, 1 digit, 1 special
+const passwordRegex =
+  /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[ !"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]).{8,}$/;
  
 export default function Login() {
   const navigate = useNavigate();
   const { customerLogin, underwriterLogin, adminLogin } = useAuth();
-  const [role, setRole] = useState('customer'); // Hidden selection, direct input only
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [role, setRole] = useState('customer'); // unchanged
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
  
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+    trigger,
+  } = useForm({ mode: 'onChange' });
+ 
+  const onSubmit = async ({ email, password }) => {
     setError('');
     setLoading(true);
  
@@ -23,7 +35,6 @@ export default function Login() {
       let success = false;
       let detectedRole = 'customer';
  
-      // Auto-detect role based on email pattern
       if (email.includes('underwriter')) {
         success = await underwriterLogin(email, password);
         detectedRole = 'underwriter';
@@ -42,7 +53,7 @@ export default function Login() {
       } else {
         setError('Invalid email or password');
       }
-    } catch (err) {
+    } catch {
       setError('Login failed');
     } finally {
       setLoading(false);
@@ -62,17 +73,28 @@ export default function Login() {
             <p className="text-center text-gray-600 text-sm mb-6">Welcome to RiskGuard</p>
  
             {error && <div className="alert alert-error mb-4">{error}</div>}
-
-            <form onSubmit={handleSubmit} className="space-y-4">
+ 
+            {/* Disable native HTML validation */}
+            <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
               <div className="form-group">
                 <label>Email Address</label>
                 <input
                   type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
                   placeholder="Enter your email"
-                  required
+                  aria-invalid={!!errors.email}
+                  className={`${errors.email ? 'border-red-500 focus:border-red-600 focus:ring-red-600' : ''}`}
+                  {...register('email', {
+                    required: 'Email is required',
+                    pattern: {
+                      value: emailRegex,
+                      message: 'Please enter a valid email address',
+                    },
+                  })}
+                  onBlur={() => trigger('email')}
                 />
+                {errors.email && (
+                  <p className="text-red-600 text-xs mt-1">{errors.email.message}</p>
+                )}
                 <p className="text-xs text-gray-500 mt-1">
                   Customer, underwriter, or admin email
                 </p>
@@ -82,24 +104,31 @@ export default function Login() {
                 <label>Password</label>
                 <input
                   type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter your password"
-                  required
+                  aria-invalid={!!errors.password}
+                  className={`${errors.password ? 'border-red-500 focus:border-red-600 focus:ring-red-600' : ''}`}
+                  {...register('password', {
+                    required: 'Password is required',
+                    pattern: {
+                      value: passwordRegex,
+                      message:
+                        'Password must be at least 8 characters and include uppercase, lowercase, number, and special character',
+                    },
+                  })}
+                  onBlur={() => trigger('password')}
                 />
+                {errors.password && (
+                  <p className="text-red-600 text-xs mt-1">{errors.password.message}</p>
+                )}
               </div>
-
+ 
               <div className="flex justify-end">
                 <Link to="/forgot-password" className="text-sm text-blue-600 hover:text-blue-700">
                   Forgot Password?
                 </Link>
               </div>
  
-              <button
-                type="submit"
-                disabled={loading}
-                className="btn-primary btn-block"
-              >
+              <button type="submit" disabled={loading} className="btn-primary btn-block">
                 {loading ? 'Logging in...' : 'Login'}
               </button>
             </form>
@@ -115,5 +144,3 @@ export default function Login() {
     </div>
   );
 }
- 
- 

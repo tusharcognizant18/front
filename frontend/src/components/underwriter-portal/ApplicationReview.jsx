@@ -184,16 +184,22 @@ export default function ApplicationReview() {
 
       <div className="space-y-4">
         <div>
-          <h3 className="text-sm font-semibold text-gray-700 mb-2">Filter by Status:</h3>
+          <h3 className="text-sm font-semibold text-gray-700 mb-3">Filter by Status:</h3>
           <div className="flex gap-2 flex-wrap">
             {['all', 'pending', 'approved', 'rejected', 'highRisk'].map(f => (
               <button
                 key={f}
                 onClick={() => setFilter(f)}
-                className={f === filter ? 'btn-primary' : 'btn-secondary'}
+                className={`px-4 py-2 rounded-lg font-medium transition-all border ${
+                  f === filter 
+                    ? 'bg-blue-600 text-white border-blue-600 shadow-sm' 
+                    : 'bg-white text-gray-700 border-gray-300 hover:border-blue-400 hover:text-blue-600'
+                }`}
               >
                 {f === 'all' ? 'All' : f === 'highRisk' ? 'High Risk' : f.charAt(0).toUpperCase() + f.slice(1)}
-                <span className="ml-2 inline-block bg-gray-700 text-white text-xs px-2 py-0.5 rounded-full">
+                <span className={`ml-2 inline-block text-xs px-2 py-0.5 rounded-full font-semibold ${
+                  f === filter ? 'bg-blue-700 text-white' : 'bg-gray-200 text-gray-700'
+                }`}>
                   {getStatusCount(f)}
                 </span>
               </button>
@@ -202,23 +208,23 @@ export default function ApplicationReview() {
         </div>
 
         <div>
-          <h3 className="text-sm font-semibold text-gray-700 mb-2">Filter by Insurance Type:</h3>
+          <h3 className="text-sm font-semibold text-gray-700 mb-3">Filter by Insurance Type:</h3>
           <div className="flex gap-2 flex-wrap">
             {['all', 'motor', 'health', 'life'].map(type => (
               <button
                 key={type}
                 onClick={() => setInsuranceTypeFilter(type)}
-                className={`px-4 py-2 rounded-lg font-medium transition-colors ${
+                className={`px-4 py-2 rounded-lg font-medium transition-all border ${
                   type === insuranceTypeFilter 
-                    ? 'bg-gradient-to-r from-green-500 to-emerald-600 text-white shadow-lg' 
-                    : 'bg-gradient-to-r from-gray-100 to-gray-200 text-gray-700 hover:from-gray-200 hover:to-gray-300 border border-gray-300'
+                    ? 'bg-blue-600 text-white border-blue-600 shadow-sm' 
+                    : 'bg-white text-gray-700 border-gray-300 hover:border-blue-400 hover:text-blue-600'
                 }`}
               >
                 {type === 'all' ? 'All Types' : type.charAt(0).toUpperCase() + type.slice(1)}
-                <span className={`ml-2 inline-block text-xs px-2 py-0.5 rounded-full ${
+                <span className={`ml-2 inline-block text-xs px-2 py-0.5 rounded-full font-semibold ${
                   type === insuranceTypeFilter 
-                    ? 'bg-white text-green-600' 
-                    : 'bg-gray-400 text-white'
+                    ? 'bg-blue-700 text-white' 
+                    : 'bg-gray-200 text-gray-700'
                 }`}>
                   {getInsuranceTypeCount(type)}
                 </span>
@@ -230,15 +236,15 @@ export default function ApplicationReview() {
 
       <div className="space-y-4">
         {(filter !== 'all' || insuranceTypeFilter !== 'all') && (
-          <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
-            <p className="text-sm text-blue-800">
+          <div className="bg-gray-50 border border-gray-300 rounded-lg p-3">
+            <p className="text-sm text-gray-800">
               <strong>Active Filters:</strong> 
               {filter !== 'all' && ` Status: ${filter === 'highRisk' ? 'High Risk' : filter.charAt(0).toUpperCase() + filter.slice(1)}`}
               {filter !== 'all' && insuranceTypeFilter !== 'all' && ' •'}
               {insuranceTypeFilter !== 'all' && ` Type: ${insuranceTypeFilter.charAt(0).toUpperCase() + insuranceTypeFilter.slice(1)}`}
               <button 
                 onClick={() => { setFilter('all'); setInsuranceTypeFilter('all'); }}
-                className="ml-3 text-blue-600 hover:text-blue-800 font-semibold text-xs"
+                className="ml-3 text-blue-600 hover:text-blue-800 font-semibold text-xs transition-colors"
               >
                 Clear All
               </button>
@@ -257,28 +263,28 @@ export default function ApplicationReview() {
           filtered.map(app => {
             const assessment = applyUnderwritingRules(app.riskScore, calculateAge(app.dob) || 0, app);
             return (
-              <div key={app.id} className="card">
+              <div key={app.id} className="card border border-gray-200 shadow-sm">
                 <div className="card-body">
-                  <div className="grid grid-cols-2 md:grid-cols-6 gap-4 mb-4">
-                    <div>
-                      <p className="text-gray-600 text-sm">Customer Name</p>
-                      <p className="font-semibold text-sm">{app.name || 'N/A'}</p>
+                  <div className="grid grid-cols-2 md:grid-cols-6 gap-4 mb-5 pb-4 border-b border-gray-200">
+                    <div className="space-y-1">
+                      <p className="text-xs uppercase font-semibold text-gray-500 tracking-wider">Customer Name</p>
+                      <p className="font-bold text-gray-900">{app.name || 'N/A'}</p>
                     </div>
-                    <div>
-                      <p className="text-gray-600 text-sm">Product</p>
-                      <p className="font-semibold capitalize">{app.productType}</p>
+                    <div className="space-y-1">
+                      <p className="text-xs uppercase font-semibold text-gray-500 tracking-wider">Product</p>
+                      <span className="inline-block bg-blue-100 text-blue-700 px-2 py-1 rounded text-xs font-semibold uppercase">{app.productType}</span>
                     </div>
-                    <div>
-                      <p className="text-gray-600 text-sm">Applied</p>
-                      <p className="font-semibold text-sm">{formatDate(app.appliedDate)}</p>
+                    <div className="space-y-1">
+                      <p className="text-xs uppercase font-semibold text-gray-500 tracking-wider">Applied</p>
+                      <p className="font-semibold text-gray-900 text-sm">{formatDate(app.appliedDate)}</p>
                     </div>
-                    <div>
-                      <p className="text-gray-600 text-sm">Status</p>
+                    <div className="space-y-1">
+                      <p className="text-xs uppercase font-semibold text-gray-500 tracking-wider">Status</p>
                       {getStatusBadge(app.status)}
                     </div>
-                    <div>
-                      <p className="text-gray-600 text-sm">Risk Score</p>
-                      <span className={`px-3 py-1 rounded-full text-xs font-semibold ${
+                    <div className="space-y-1">
+                      <p className="text-xs uppercase font-semibold text-gray-500 tracking-wider">Risk Score</p>
+                      <span className={`inline-block px-3 py-1 rounded-full text-sm font-bold ${
                         app.riskScore > 70 ? 'bg-red-100 text-red-700' :
                         app.riskScore > 40 ? 'bg-yellow-100 text-yellow-700' :
                         'bg-green-100 text-green-700'
@@ -286,9 +292,9 @@ export default function ApplicationReview() {
                         {app.riskScore}
                       </span>
                     </div>
-                    <div>
-                      <p className="text-gray-600 text-sm">Assessment</p>
-                      <span className={`px-2 py-1 rounded text-xs font-semibold ${
+                    <div className="space-y-1">
+                      <p className="text-xs uppercase font-semibold text-gray-500 tracking-wider">Assessment</p>
+                      <span className={`inline-block px-3 py-1 rounded-full text-xs font-bold ${
                         assessment.result === 'APPROVED' ? 'bg-green-100 text-green-700' :
                         assessment.result === 'DECLINED' ? 'bg-red-100 text-red-700' :
                         'bg-yellow-100 text-yellow-700'
@@ -299,16 +305,16 @@ export default function ApplicationReview() {
                   </div>
 
                   {app.riskScore <= preferences.autoApproveThreshold && app.status === 'pending' && (
-                    <div className="bg-green-50 border-l-4 border-green-500 p-3 mb-4 rounded">
+                    <div className="bg-green-50 border-l-4 border-green-500 p-4 mb-4 rounded">
                       <p className="text-green-800 text-sm font-semibold">
-                        ✅ Eligible for Auto-Approval (Risk Score {app.riskScore} ≤ {preferences.autoApproveThreshold})
+                        ✓ Eligible for Auto-Approval (Risk Score {app.riskScore} ≤ {preferences.autoApproveThreshold})
                       </p>
                     </div>
                   )}
 
                   {reviewingId === app.id && (
-                  <div className="bg-gradient-to-r from-blue-50 to-indigo-50 p-6 rounded-lg mb-4 border-2 border-blue-200">
-                    <h4 className="font-bold text-lg mb-4 text-blue-900">Risk Analysis</h4>
+                  <div className="bg-gradient-to-r from-blue-50 to-indigo-50 p-6 rounded-lg mb-4 border border-blue-200 shadow-sm">
+                    <h4 className="font-bold text-lg mb-4 text-gray-900">Risk Analysis & Assessment</h4>
                     
                     <div className="mb-6">
                       <div className="flex justify-between items-center mb-2">
@@ -409,8 +415,8 @@ export default function ApplicationReview() {
                   )}
 
                   {(app.medicalHistory || app.preExistingConditions || app.currentMedications || (app.documents && app.documents.length > 0)) && (
-                    <div className="bg-blue-50 p-4 rounded-lg mb-4 border border-blue-200">
-                      <h4 className="font-semibold mb-3">Medical Information & Documents</h4>
+                    <div className="bg-gray-50 p-4 rounded-lg mb-4 border border-gray-200">
+                      <h4 className="font-bold text-gray-900 mb-3">Medical Information & Documents</h4>
                       
                       {(app.preExistingConditions || app.currentMedications || app.medicalHistory) && (
                         <div className="mb-4 pb-4 border-b border-blue-200">
@@ -428,10 +434,10 @@ export default function ApplicationReview() {
 
                       {app.documents && app.documents.length > 0 && (
                         <div>
-                          <p className="font-semibold text-sm mb-3 text-blue-900">Uploaded Documents ({app.documents.length})</p>
+                          <p className="font-bold text-sm mb-3 text-gray-900">Uploaded Documents ({app.documents.length})</p>
                           <div className="space-y-2">
                             {app.documents.map((doc, idx) => (
-                              <div key={idx} className="flex items-center justify-between gap-3 text-sm bg-white p-3 rounded border border-blue-200 hover:bg-blue-50 transition">
+                              <div key={idx} className="flex items-center justify-between gap-3 text-sm bg-white p-3 rounded border border-gray-200 hover:bg-gray-50 transition">
                                 <div className="flex items-center gap-2 flex-1 min-w-0">
                                   <span className="text-lg">📎</span>
                                   <div className="min-w-0">

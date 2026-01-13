@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { applicationAPI, customerAPI, policyAPI } from '../../utils/api';
+import { getPremiumValue } from '../../utils/helpers';
 import {
   BarChart, Bar,
   XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer
@@ -7,7 +8,6 @@ import {
 
 export default function Dashboard() {
   const [chartData, setChartData] = useState({
-    applicationsByType: [],
     yearlyData: [],
     riskMetrics: {}
   });
@@ -15,7 +15,6 @@ export default function Dashboard() {
     totalCustomers: 0,
     totalApplications: 0,
     totalPolicies: 0,
-    totalRevenue: 0,
     pendingApplications: 0,
     approvedApplications: 0,
     rejectedApplications: 0,
@@ -46,11 +45,6 @@ export default function Dashboard() {
         const mediumRisk = appsList.filter(a => (a.riskScore || 0) > 40 && (a.riskScore || 0) <= 70).length;
         const highRisk = appsList.filter(a => (a.riskScore || 0) > 70).length;
 
-        let totalRevenue = 0;
-        policies.forEach(p => {
-          totalRevenue += p.premium || 0;
-        });
-
         const avgRiskScore = appsList.length > 0
           ? Math.round(appsList.reduce((sum, a) => sum + (a.riskScore || 0), 0) / appsList.length)
           : 0;
@@ -58,17 +52,6 @@ export default function Dashboard() {
         const approvalRate = appsList.length > 0
           ? Math.round((approved / appsList.length) * 100)
           : 0;
-
-        // Applications by Type
-        const motorCount = appsList.filter(a => a.productType === 'motor').length;
-        const healthCount = appsList.filter(a => a.productType === 'health').length;
-        const lifeCount = appsList.filter(a => a.productType === 'life').length;
-
-        const applicationsByType = [
-          { name: 'Motor', value: motorCount, fill: '#5968ff' },
-          { name: 'Health', value: healthCount, fill: '#22c55e' },
-          { name: 'Life', value: lifeCount, fill: '#a855f7' }
-        ];
 
         // Yearly Trend
         const yearlyData = generateYearlyTrends(appsList);
@@ -84,7 +67,6 @@ export default function Dashboard() {
         };
 
         setChartData({
-          applicationsByType: applicationsByType.filter(d => d.value > 0),
           yearlyData,
           riskMetrics
         });
@@ -93,7 +75,6 @@ export default function Dashboard() {
           totalCustomers: customers.length,
           totalApplications: appsList.length,
           totalPolicies: policies.length,
-          totalRevenue: totalRevenue,
           pendingApplications: pending,
           approvedApplications: approved,
           rejectedApplications: rejected,
@@ -170,7 +151,7 @@ export default function Dashboard() {
       excelContent += `<td style="border: 1px solid #ddd; padding: 8px;">${app.status || 'N/A'}</td>`;
       excelContent += `<td style="border: 1px solid #ddd; padding: 8px; text-align: center;">${app.riskScore || 0}</td>`;
       excelContent += `<td style="border: 1px solid #ddd; padding: 8px;">${new Date(app.appliedDate || app.createdAt).toLocaleDateString()}</td>`;
-      excelContent += `<td style="border: 1px solid #ddd; padding: 8px; text-align: right;">₹${(app.premium || 0).toLocaleString()}</td>`;
+      excelContent += `<td style="border: 1px solid #ddd; padding: 8px; text-align: right;">₹${(getPremiumValue(app.premium) || 0).toLocaleString()}</td>`;
       excelContent += `<td style="border: 1px solid #ddd; padding: 8px;">${(app.productType || '').toUpperCase()}</td>`;
       excelContent += '</tr>';
     });
@@ -255,7 +236,7 @@ export default function Dashboard() {
                   <td>${app.riskScore || 0}</td>
                   <td>${(app.productType || '').toUpperCase()}</td>
                   <td>${new Date(app.appliedDate || app.createdAt).toLocaleDateString()}</td>
-                  <td>₹${(app.premium || 0).toLocaleString()}</td>
+                  <td>₹${(getPremiumValue(app.premium) || 0).toLocaleString()}</td>
                 </tr>`).join('')}
               </tbody>
             </table>
@@ -309,12 +290,6 @@ export default function Dashboard() {
         </div>
         <div className="card">
           <div className="card-body">
-            <p className="text-gray-600 text-sm">Total Revenue</p>
-            <p className="text-2xl font-bold text-orange-600 mt-1">₹{(stats.totalRevenue / 100000).toFixed(1)}L</p>
-          </div>
-        </div>
-        <div className="card">
-          <div className="card-body">
             <p className="text-gray-600 text-sm">Avg Risk Score</p>
             <p className="text-3xl font-bold text-yellow-600 mt-1">{stats.avgRiskScore}</p>
           </div>
@@ -324,24 +299,6 @@ export default function Dashboard() {
             <p className="text-gray-600 text-sm">Approval Rate</p>
             <p className="text-3xl font-bold text-teal-600 mt-1">{stats.approvalRate}%</p>
           </div>
-        </div>
-      </div>
-
-      {/* Applications by Type Chart */}
-      <div className="card">
-        <div className="card-header border-b">
-          <h2 className="text-lg font-bold">Applications by Insurance Type</h2>
-        </div>
-        <div className="card-body flex justify-center">
-          <ResponsiveContainer width="100%" height={300}>
-            <BarChart data={chartData.applicationsByType}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="name" />
-              <YAxis />
-              <Tooltip />
-              <Bar dataKey="value" fill="#5968ff" />
-            </BarChart>
-          </ResponsiveContainer>
         </div>
       </div>
 

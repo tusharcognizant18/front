@@ -97,27 +97,31 @@ export default function UnderwriterDashboard() {
           {loading ? (
             <p className="text-center text-gray-600">Loading applications...</p>
           ) : pendingApps.length === 0 ? (
-            <p className="text-gray-600">No pending applications.</p>
+            <p className="text-gray-600 text-center py-8">No pending applications.</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full">
                 <thead>
-                  <tr>
-                    <th className="text-left py-2">Date</th>
-                    <th className="text-left py-2">Customer Name</th>
-                    <th className="text-left py-2">Product</th>
-                    <th className="text-left py-2">Risk Score</th>
-                    <th className="text-left py-2">Action</th>
+                  <tr className="border-b-2 border-gray-300 bg-gray-50">
+                    <th className="text-left py-3 px-4 font-semibold text-gray-700">Applied Date</th>
+                    <th className="text-left py-3 px-4 font-semibold text-gray-700">Customer Name</th>
+                    <th className="text-left py-3 px-4 font-semibold text-gray-700">Product Type</th>
+                    <th className="text-left py-3 px-4 font-semibold text-gray-700">Risk Score</th>
+                    <th className="text-center py-3 px-4 font-semibold text-gray-700">Action</th>
                   </tr>
                 </thead>
                 <tbody>
                   {pendingApps.map(app => (
-                    <tr key={app.id} className="border-b hover:bg-gray-50">
-                      <td className="py-3">{formatDate(app.appliedDate)}</td>
-                      <td className="py-3 font-semibold">{app.productType}</td>
-                      <td className="py-3 hidden sm:table-cell text-sm">{app.customerId}</td>
-                      <td className="py-3">
-                        <span className={`px-3 py-1 rounded-full text-xs font-semibold ${
+                    <tr key={app.id} className="border-b border-gray-200 hover:bg-blue-50 transition-colors">
+                      <td className="py-4 px-4 text-sm text-gray-600">{formatDate(app.appliedDate)}</td>
+                      <td className="py-4 px-4 font-semibold text-gray-900">{app.name || 'N/A'}</td>
+                      <td className="py-4 px-4 text-sm">
+                        <span className="inline-block bg-blue-100 text-blue-700 px-3 py-1 rounded-full text-xs font-semibold uppercase">
+                          {app.productType}
+                        </span>
+                      </td>
+                      <td className="py-4 px-4">
+                        <span className={`inline-block px-3 py-1 rounded-full text-xs font-bold ${
                           app.riskScore > 70 ? 'bg-red-100 text-red-700' :
                           app.riskScore > 40 ? 'bg-yellow-100 text-yellow-700' :
                           'bg-green-100 text-green-700'
@@ -125,8 +129,8 @@ export default function UnderwriterDashboard() {
                           {app.riskScore}
                         </span>
                       </td>
-                      <td className="py-3">
-                        <button onClick={() => navigate('/underwriter/pending')} className="btn-primary text-sm">Review</button>
+                      <td className="py-4 px-4 text-center">
+                        <button onClick={() => navigate('/underwriter/pending')} className="btn-primary text-sm px-4 py-2">Review</button>
                       </td>
                     </tr>
                   ))}
@@ -145,16 +149,16 @@ export default function UnderwriterDashboard() {
         <div className="card-body">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
             {underwritingRules.map((rule, idx) => (
-              <div key={idx} className={`border rounded-lg p-3 ${rule.color}`}>
-                <div className="font-bold text-sm mb-2">{rule.label}</div>
-                <div className="text-xs space-y-1 mb-3">
-                  <p><strong>Score:</strong> {rule.score}</p>
-                  <p><strong>Decision:</strong> {rule.decision}</p>
+              <div key={idx} className="border border-gray-200 rounded-lg p-4 bg-white hover:shadow-md transition-shadow">
+                <div className="font-bold text-gray-900 mb-3">{rule.label}</div>
+                <div className="text-sm space-y-2 mb-3 text-gray-700">
+                  <p><strong>Score Range:</strong> {rule.score}</p>
+                  <p><strong>Decision:</strong> <span className={`font-semibold ${rule.decision === 'APPROVED' ? 'text-green-700' : rule.decision === 'DECLINED' ? 'text-red-700' : 'text-yellow-700'}`}>{rule.decision}</span></p>
                   <p><strong>Premium:</strong> {rule.discount}</p>
                 </div>
-                <div className="text-xs border-t pt-2">
-                  <p className="font-semibold mb-1">Rules:</p>
-                  <ul className="space-y-1">
+                <div className="text-xs border-t border-gray-200 pt-3">
+                  <p className="font-semibold text-gray-900 mb-2">Rules:</p>
+                  <ul className="space-y-1 text-gray-600">
                     {rule.rules.map((r, i) => (
                       <li key={i} className="list-disc list-inside">{r}</li>
                     ))}

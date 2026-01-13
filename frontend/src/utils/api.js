@@ -106,7 +106,7 @@ export const riskReportAPI = {
 export const underwriterAPI = {
   login: (email, password) => {
     const underwriters = [
-      { id: 1, email: 'underwriter@riskguard.com', password: 'underwriter123', name: 'Underwriter' }
+      { id: 1, email: 'underwriter@riskguard.com', password: 'Underwriter@123', name: 'Underwriter' }
     ];
     const user = underwriters.find(u => u.email === email && u.password === password);
     return user ? Promise.resolve({ data: user }) : Promise.reject(new Error('Invalid credentials'));
@@ -137,7 +137,7 @@ export const underwriterRulesAPI = {
 export const adminAPI = {
   login: (email, password) => {
     const admins = [
-      { id: 1, email: 'admin@riskguard.com', password: 'admin123', name: 'Administrator' }
+      { id: 1, email: 'admin@riskguard.com', password: 'Admin@123', name: 'Administrator' }
     ];
     const user = admins.find(u => u.email === email && u.password === password);
     return user ? Promise.resolve({ data: user }) : Promise.reject(new Error('Invalid credentials'));

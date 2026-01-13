@@ -5,6 +5,17 @@ export const formatCurrency = (amount) => {
   }).format(amount);
 };
 
+export const getPremiumValue = (premium) => {
+  if (!premium) return 0;
+  if (typeof premium === 'object' && premium.finalPremium) {
+    return premium.finalPremium;
+  }
+  if (typeof premium === 'number') {
+    return premium;
+  }
+  return 0;
+};
+
 export const formatDate = (date) => {
   return new Date(date).toLocaleDateString('en-US', {
     year: 'numeric',

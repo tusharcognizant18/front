@@ -43,8 +43,9 @@ export default function ProductManagement() {
         setProducts(prev => prev.map(p => p.id === editingId ? { ...p, ...formData } : p));
         alert('Product updated successfully!');
       } else {
-        const newProduct = await productAPI.create(formData);
-        setProducts(prev => [...prev, newProduct]);
+        const response = await productAPI.create(formData);
+        const newProduct = response.data || response;
+        setProducts(prev => [...prev, { ...formData, id: newProduct.id, ...newProduct }]);
         alert('Product created successfully!');
       }
       resetForm();
@@ -194,8 +195,8 @@ export default function ProductManagement() {
                       <td className="py-3 hidden sm:table-cell text-sm text-gray-600">
                         {product.description?.substring(0, 40)}...
                       </td>
-                      <td className="py-3 font-bold text-primary">${product.basePrice}</td>
-                      <td className="py-3 hidden md:table-cell text-sm">${product.minCoverage}</td>
+                      <td className="py-3 font-bold text-primary">₹{product.basePrice}</td>
+                      <td className="py-3 hidden md:table-cell text-sm">₹{product.minCoverage}</td>
                       <td className="py-3 flex gap-2">
                         <button
                           onClick={() => handleEdit(product)}

@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
 import { policyAPI, applicationAPI } from '../../utils/api';
-import { formatCurrency, formatDate, getStatusBadge } from '../../utils/helpers';
+import { formatCurrency, formatDate, getStatusBadge, getPremiumValue } from '../../utils/helpers';
 
 export default function PolicyList() {
   const { user } = useAuth();
@@ -70,7 +70,7 @@ export default function PolicyList() {
             <div class="pdf-section-title">Coverage & Premium Details</div>
             <div class="pdf-row">
               <div class="pdf-label">Annual Premium:</div>
-              <div class="pdf-value">₹${policy.premium}</div>
+              <div class="pdf-value">₹${getPremiumValue(policy.premium)}</div>
             </div>
             <div class="pdf-row">
               <div class="pdf-label">Policy Start Date:</div>
@@ -237,7 +237,7 @@ export default function PolicyList() {
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pb-4 border-b">
                   <div>
                     <p className="text-gray-600 text-sm">Premium</p>
-                    <p className="font-bold text-lg text-primary">₹{policy.premium}</p>
+                    <p className="font-bold text-lg text-primary">₹{getPremiumValue(policy.premium)}</p>
                   </div>
                   <div>
                     <p className="text-gray-600 text-sm">Start Date</p>
