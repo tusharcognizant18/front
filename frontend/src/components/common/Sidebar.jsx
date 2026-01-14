@@ -69,10 +69,10 @@ export default function Sidebar({ onToggle, isOpen: externalIsOpen }) {
   const items = getMenuItems();
 
   return (
-    <aside className={`sidebar transition-all ${isOpen ? 'w-64' : 'w-20'}`}>
+    <aside className={`sidebar transition-all ${isOpen ? 'w-56' : 'w-20'}`}>
       <button
         onClick={handleToggle}
-        className="w-full p-4 text-white hover:bg-blue-600 text-lg font-bold"
+        className="w-full p-4 text-white hover:bg-blue-600 text-4xl font-bold flex items-center justify-end pr-6"
       >
         {isOpen ? '←' : '→'}
       </button>

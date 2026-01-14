@@ -37,7 +37,7 @@ function PortalLayout({ children }) {
     <SidebarContext.Provider value={{ sidebarOpen, setSidebarOpen }}>
       <div className="flex h-screen">
         <Sidebar onToggle={setSidebarOpen} isOpen={sidebarOpen} />
-        <div className={`flex-1 transition-all ${sidebarOpen ? 'ml-64 md:ml-64' : 'ml-20'}`}>
+        <div className={`flex-1 transition-all ${sidebarOpen ? 'ml-56 md:ml-56' : 'ml-20'}`}>
           <Navbar />
           <main className="p-8 bg-gray-50 overflow-auto h-full">
             {children}
