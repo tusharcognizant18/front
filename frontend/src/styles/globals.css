@@ -240,7 +240,8 @@ tr:hover { background: #f9fafb; }
 }
 
 .navbar a { color: #362be4; }
-.navbar a:hover { color: #e0e7ff; }
+.navbar a:hover { color: #362be4; }
+.navbar button:hover { color: #362be4; }
 
 /* SIDEBAR */
 .sidebar {
