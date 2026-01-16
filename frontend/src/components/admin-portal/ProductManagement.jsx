@@ -1,12 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { productAPI } from '../../utils/api';
 import { INSURANCE_TYPES } from '../../utils/constants';
-
+ 
 export default function ProductManagement() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
+  
+  // Changed from single string to object for field-specific errors
+  const [errors, setErrors] = useState({});
+  
   const [formData, setFormData] = useState({
     name: '',
     description: '',
@@ -14,7 +18,7 @@ export default function ProductManagement() {
     minCoverage: '',
     maxCoverage: ''
   });
-
+ 
   useEffect(() => {
     const loadProducts = async () => {
       try {
@@ -29,14 +33,68 @@ export default function ProductManagement() {
     };
     loadProducts();
   }, []);
-
+ 
+  // New Validation Logic
+  const validate = (name, value, currentData) => {
+    const newErrors = { ...errors };
+    const dataToCheck = { ...currentData, [name]: value };
+    
+    const basePrice = parseFloat(dataToCheck.basePrice) || 0;
+    const min = parseFloat(dataToCheck.minCoverage) || 0;
+    const max = parseFloat(dataToCheck.maxCoverage) || 0;
+ 
+    // 1. Check if Min or Max Coverage exceeds Base Price
+    if (name === 'minCoverage' || name === 'basePrice') {
+      if (min > basePrice) {
+        newErrors.minCoverage = 'Min Coverage cannot be greater than Base Price';
+      } else {
+        delete newErrors.minCoverage;
+      }
+    }
+ 
+    if (name === 'maxCoverage' || name === 'basePrice') {
+      if (max > basePrice) {
+        newErrors.maxCoverage = 'Max Coverage cannot be greater than Base Price';
+      } else {
+        delete newErrors.maxCoverage;
+      }
+    }
+ 
+    // 2. Check if Min is greater than Max
+    // We only check this if both values exist and we aren't currently clearing one
+    if (min > 0 && max > 0) {
+      if (min > max) {
+        // You can attach this error to either field, putting it on Min for now
+        newErrors.minCoverage = 'Min Coverage cannot be greater than Max Coverage';
+      } else if (min <= basePrice) { 
+        // Clear logic: if min is valid vs max AND valid vs basePrice, remove error
+        if (newErrors.minCoverage === 'Min Coverage cannot be greater than Max Coverage') {
+            delete newErrors.minCoverage;
+        }
+      }
+    }
+ 
+    setErrors(newErrors);
+  };
+ 
   const handleChange = (e) => {
     const { name, value } = e.target;
+    
+    // Validate instantly as user types
+    validate(name, value, formData);
+    
     setFormData(prev => ({ ...prev, [name]: value }));
   };
-
+ 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    
+    // Prevent submit if there are errors
+    if (Object.keys(errors).length > 0) {
+      alert("Please fix the errors in the form before saving.");
+      return;
+    }
+ 
     try {
       if (editingId) {
         await productAPI.update(editingId, formData);
@@ -53,7 +111,7 @@ export default function ProductManagement() {
       alert('Error saving product');
     }
   };
-
+ 
   const handleEdit = (product) => {
     setFormData({
       name: product.name,
@@ -63,9 +121,10 @@ export default function ProductManagement() {
       maxCoverage: product.maxCoverage
     });
     setEditingId(product.id);
+    setErrors({}); // Clear errors on open
     setShowForm(true);
   };
-
+ 
   const handleDelete = async (productId) => {
     if (window.confirm('Are you sure you want to delete this product?')) {
       try {
@@ -77,13 +136,14 @@ export default function ProductManagement() {
       }
     }
   };
-
+ 
   const resetForm = () => {
     setFormData({ name: '', description: '', basePrice: '', minCoverage: '', maxCoverage: '' });
     setEditingId(null);
+    setErrors({});
     setShowForm(false);
   };
-
+ 
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center flex-wrap gap-4">
@@ -95,7 +155,7 @@ export default function ProductManagement() {
           {showForm ? 'Cancel' : '+ New Product'}
         </button>
       </div>
-
+ 
       {/* Product Form */}
       {showForm && (
         <div className="card">
@@ -127,34 +187,52 @@ export default function ProductManagement() {
                 <div className="form-group">
                   <label>Base Price</label>
                   <input
-                    type="number"
+                    type="text" 
                     name="basePrice"
                     value={formData.basePrice}
                     onChange={handleChange}
                     required
                   />
                 </div>
+                
                 <div className="form-group">
                   <label>Min Coverage</label>
                   <input
-                    type="number"
+                    type="text"
                     name="minCoverage"
                     value={formData.minCoverage}
                     onChange={handleChange}
+                    className={errors.minCoverage ? "border-red-500" : ""}
                   />
+                  {/* Error Message for Min Coverage */}
+                  {errors.minCoverage && (
+                    <p className="text-red-500 text-xs mt-1">{errors.minCoverage}</p>
+                  )}
                 </div>
+ 
                 <div className="form-group">
                   <label>Max Coverage</label>
                   <input
-                    type="number"
+                    type="text"
                     name="maxCoverage"
                     value={formData.maxCoverage}
                     onChange={handleChange}
+                    className={errors.maxCoverage ? "border-red-500" : ""}
                   />
+                   {/* Error Message for Max Coverage */}
+                   {errors.maxCoverage && (
+                    <p className="text-red-500 text-xs mt-1">{errors.maxCoverage}</p>
+                  )}
                 </div>
               </div>
               <div className="flex gap-2">
-                <button type="submit" className="btn-success">
+                <button 
+                  type="submit" 
+                  className="btn-success"
+                  // Disable button if there are errors
+                  disabled={Object.keys(errors).length > 0} 
+                  style={{ opacity: Object.keys(errors).length > 0 ? 0.5 : 1 }}
+                >
                   {editingId ? 'Update Product' : 'Create Product'}
                 </button>
                 <button type="button" onClick={resetForm} className="btn-secondary">
@@ -165,7 +243,7 @@ export default function ProductManagement() {
           </div>
         </div>
       )}
-
+ 
       {/* Products Table */}
       <div className="card">
         <div className="card-header">
