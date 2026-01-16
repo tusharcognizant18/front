@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { applicationAPI, underwriterRulesAPI } from '../../utils/api';
-import { formatDate, getStatusBadge } from '../../utils/helpers';
+import { formatDate } from '../../utils/helpers';
 import { getDecisionColor } from '../../utils/colorUtils';
 
 export default function UnderwriterDashboard() {
@@ -117,7 +117,7 @@ export default function UnderwriterDashboard() {
                       <td className="py-4 px-4 font-semibold text-gray-900">{app.name || 'N/A'}</td>
                       <td className="py-4 px-4 text-sm">
                         <span className="inline-block bg-blue-100 text-blue-700 px-3 py-1 rounded-full text-xs font-semibold uppercase">
-                          {app.productType}
+                          {app.productType || app.insuranceType || 'N/A'}
                         </span>
                       </td>
                       <td className="py-4 px-4">

@@ -197,25 +197,47 @@ const calculateMotorRiskScore = (applicationData, customerData) => {
 
   // 7. Location Risk (10%)
   let locationRisk = 15;
-  if (vehicleLocation === 'Zone A') locationRisk = 25; // High traffic urban
+  if (vehicleLocation === 'Zone A') locationRisk = 35; // High traffic urban - INCREASED
   else if (vehicleLocation === 'Zone B') locationRisk = 10; // Rural/low traffic
   components.locationRisk = locationRisk;
   score += locationRisk * 0.10;
 
-  // Bonus/penalty for driving history quality
-  if (drivingHistory && drivingHistory.toLowerCase().includes('accident')) {
-    score += 10; // Penalty for past accidents
+  // Driving History Quality - SIGNIFICANT IMPACT
+  let historyPenalty = 0;
+  if (drivingHistory) {
+    const history = drivingHistory.toLowerCase();
+    if (history.includes('accident')) historyPenalty += 15;
+    if (history.includes('violation') || history.includes('fine')) historyPenalty += 12;
+    if (history.includes('drunk') || history.includes('dui')) historyPenalty += 25;
   }
+  components.drivingHistoryPenalty = historyPenalty;
+  score += historyPenalty;
+
+  // COMORBIDITY MULTIPLIER for Motor Insurance
+  let motorMultiplier = 1.0;
+  if (driverAgeNum < 25 && claims > 0) {
+    motorMultiplier = 1.20; // Young + claims = extra risk
+  } else if (vAge > 15 && claims > 1) {
+    motorMultiplier = 1.15; // Old vehicle + multiple claims
+  } else if (cc > 1500 && driverAgeNum < 30) {
+    motorMultiplier = 1.10; // High-powered vehicle + young driver
+  }
+  
+  components.motorMultiplier = motorMultiplier;
+  score = score * motorMultiplier;
+
+  const finalMotorScore = Math.min(100, Math.round(score));
 
   return {
-    score: Math.min(100, Math.round(score)),
+    score: finalMotorScore,
     components,
-    insuranceType: 'motor'
+    insuranceType: 'motor',
+    riskCategory: finalMotorScore < 30 ? 'LOW' : finalMotorScore < 50 ? 'MODERATE' : finalMotorScore < 70 ? 'ELEVATED' : 'HIGH'
   };
 };
 
 /**
- * Calculate Health Insurance Risk Score
+ * Calculate Health Insurance Risk Score - REALISTIC INSURANCE MODEL
  */
 const calculateHealthRiskScore = (applicationData, customerData) => {
   const {
@@ -227,7 +249,7 @@ const calculateHealthRiskScore = (applicationData, customerData) => {
     medicalHistory,
     preExistingConditions,
     currentMedications,
-    location
+    tobaccoUse
   } = applicationData;
 
   const { dob } = customerData;
@@ -236,61 +258,152 @@ const calculateHealthRiskScore = (applicationData, customerData) => {
   let score = 0;
   const components = {};
 
-  // 1. Age Risk (20%)
-  let ageRisk = assessAgeRisk(userAge);
+  // 1. Age Risk (18%) - REAL INSURANCE WEIGHTS
+  let ageRisk = 0;
+  if (!userAge) ageRisk = 20;
+  else if (userAge < 18) ageRisk = 60;
+  else if (userAge < 25) ageRisk = 35;
+  else if (userAge < 35) ageRisk = 15;
+  else if (userAge < 45) ageRisk = 18;
+  else if (userAge < 55) ageRisk = 28;
+  else if (userAge < 65) ageRisk = 45;
+  else if (userAge < 75) ageRisk = 65;
+  else ageRisk = 85; // Age 75+ is very high risk
+  
   components.ageRisk = ageRisk;
-  score += ageRisk * 0.20;
+  score += ageRisk * 0.18;
 
-  // 2. BMI Risk (25%)
+  // 2. BMI Risk (22%) - HEALTH INDICATOR
   let bmiRisk = 0;
   const bmiValue = parseFloat(bmi) || 0;
-  if (bmiValue < 18.5) bmiRisk = 20; // Underweight
-  else if (bmiValue < 25) bmiRisk = 5; // Healthy weight
-  else if (bmiValue < 30) bmiRisk = 15; // Overweight
-  else if (bmiValue < 35) bmiRisk = 25; // Obese Class 1
-  else bmiRisk = 40; // Obese Class 2+
+  let bmiStatus = "normal";
+  
+  if (bmiValue < 18.5) {
+    bmiRisk = 25; // Underweight - malnutrition risk
+    bmiStatus = "underweight";
+  }
+  else if (bmiValue < 25) {
+    bmiRisk = 5; // Healthy weight - best
+    bmiStatus = "healthy";
+  }
+  else if (bmiValue < 30) {
+    bmiRisk = 20; // Overweight - metabolic risk
+    bmiStatus = "overweight";
+  }
+  else if (bmiValue < 35) {
+    bmiRisk = 35; // Obese Class 1 - multiple complications
+    bmiStatus = "obese1";
+  }
+  else {
+    bmiRisk = 50; // Obese Class 2+ - critical risk
+    bmiStatus = "obese2";
+  }
+  
   components.bmiRisk = bmiRisk;
-  score += bmiRisk * 0.25;
+  components.bmiStatus = bmiStatus;
+  score += bmiRisk * 0.22;
 
-  // 3. Pre-existing Conditions Risk (30%)
+  // 3. Pre-existing Conditions Risk (30%) - BIGGEST FACTOR IN HEALTH
   let conditionRisk = 0;
+  let conditionCount = 0;
+  
   if (preExistingConditions) {
     const conditions = preExistingConditions.toLowerCase();
-    if (conditions.includes('diabetes')) conditionRisk += 25;
-    if (conditions.includes('hypertension') || conditions.includes('high blood pressure')) conditionRisk += 20;
-    if (conditions.includes('heart') || conditions.includes('cardiac')) conditionRisk += 35;
-    if (conditions.includes('cancer')) conditionRisk += 40;
-    if (conditions.includes('stroke')) conditionRisk += 30;
-    if (conditions.includes('asthma')) conditionRisk += 15;
-    if (conditions.includes('kidney')) conditionRisk += 25;
-    if (conditions.includes('liver')) conditionRisk += 25;
-    conditionRisk = Math.min(conditionRisk, 50); // Cap at 50
+    
+    // Critical conditions
+    if (conditions.includes('cancer')) { conditionRisk += 45; conditionCount++; }
+    if (conditions.includes('heart') || conditions.includes('cardiac')) { conditionRisk += 40; conditionCount++; }
+    if (conditions.includes('stroke')) { conditionRisk += 35; conditionCount++; }
+    if (conditions.includes('kidney')) { conditionRisk += 35; conditionCount++; }
+    if (conditions.includes('liver')) { conditionRisk += 30; conditionCount++; }
+    
+    // Serious conditions
+    if (conditions.includes('diabetes')) { conditionRisk += 28; conditionCount++; }
+    if (conditions.includes('hypertension') || conditions.includes('high blood pressure')) { conditionRisk += 25; conditionCount++; }
+    if (conditions.includes('asthma')) { conditionRisk += 18; conditionCount++; }
+    
+    // Multiple condition penalty - compounds risk
+    if (conditionCount > 1) {
+      conditionRisk += (conditionCount - 1) * 10; // Extra 10 points per additional condition
+    }
+    
+    conditionRisk = Math.min(conditionRisk, 60); // Cap at 60 (higher than before)
   }
+  
   components.preExistingConditionsRisk = conditionRisk;
+  components.conditionCount = conditionCount;
   score += conditionRisk * 0.30;
 
-  // 4. Lifestyle Risk (15%)
+  // 4. Tobacco & Lifestyle Risk (15%)
   let lifestyleRisk = 0;
+  
+  // Tobacco Use is CRITICAL for health
+  if (tobaccoUse) {
+    lifestyleRisk += 35; // Tobacco users have 2-3x higher health risk
+  }
+  
+  // Additional lifestyle factors if provided
   if (lifestyleHabits) {
     const habits = lifestyleHabits.toLowerCase();
     if (habits.includes('smoker') || habits.includes('smoking')) lifestyleRisk += 20;
     if (habits.includes('alcohol') || habits.includes('drink')) lifestyleRisk += 15;
-    if (habits.includes('sedentary') || habits.includes('inactive')) lifestyleRisk += 10;
-    lifestyleRisk = Math.min(lifestyleRisk, 40);
+    if (habits.includes('sedentary') || habits.includes('inactive')) lifestyleRisk += 12;
   }
+  
+  lifestyleRisk = Math.min(lifestyleRisk, 45);
   components.lifestyleRisk = lifestyleRisk;
+  components.tobaccoUse = tobaccoUse;
   score += lifestyleRisk * 0.15;
 
-  // 5. Medical History Risk (10%)
-  let historyRisk = assessHealthRisk(medicalHistory, preExistingConditions, currentMedications);
+  // 5. Medical History & Medications Risk (15%)
+  let historyRisk = 0;
+  
+  if (medicalHistory) {
+    const history = medicalHistory.toLowerCase();
+    
+    if (history.includes('stroke')) historyRisk += 15;
+    if (history.includes('surgery')) historyRisk += 8;
+    if (history.includes('hospitalization')) historyRisk += 12;
+    if (history.includes('bypass')) historyRisk += 20;
+    if (history.includes('chronic')) historyRisk += 18;
+  }
+  
+  // Medications indicate health complexity
+  if (currentMedications) {
+    const medCount = currentMedications.toLowerCase().split(',').length;
+    if (medCount <= 1) historyRisk += 3;
+    else if (medCount <= 3) historyRisk += 8;
+    else if (medCount <= 6) historyRisk += 15;
+    else historyRisk += 22; // Complex medical management needed
+  }
+  
+  historyRisk = Math.min(historyRisk, 50);
   components.medicalHistoryRisk = historyRisk;
-  score += historyRisk * 0.10;
+  score += historyRisk * 0.15;
+
+  // COMORBIDITY MULTIPLIER - Multiple health issues compound
+  // If multiple conditions + age > 60 + tobacco = significantly higher risk
+  let multiplier = 1.0;
+  if (conditionCount >= 2 && userAge > 60 && tobaccoUse) {
+    multiplier = 1.35; // 35% higher risk for complex cases
+  } else if (conditionCount >= 2 && userAge > 60) {
+    multiplier = 1.20;
+  } else if (conditionCount >= 3) {
+    multiplier = 1.25;
+  }
+  
+  components.comorbidityMultiplier = multiplier;
+  score = score * multiplier;
+
+  const finalScore = Math.min(100, Math.round(score));
 
   return {
-    score: Math.min(100, Math.round(score)),
+    score: finalScore,
     components,
     insuranceType: 'health',
-    bmi: bmiValue
+    bmi: bmiValue,
+    age: userAge,
+    riskCategory: finalScore < 30 ? 'LOW' : finalScore < 50 ? 'MODERATE' : finalScore < 70 ? 'ELEVATED' : 'HIGH'
   };
 };
 
@@ -315,66 +428,126 @@ const calculateLifeRiskScore = (applicationData, customerData) => {
   let score = 0;
   const components = {};
 
-  // 1. Age Risk (20%)
-  let ageRisk = assessAgeRisk(userAge);
+  // 1. Age Risk (18%) - INCREASED WEIGHT
+  let ageRisk = 0;
+  if (userAge < 25) ageRisk = 20;
+  else if (userAge < 40) ageRisk = 10;
+  else if (userAge < 55) ageRisk = 25;
+  else if (userAge < 65) ageRisk = 40;
+  else if (userAge < 75) ageRisk = 60;
+  else ageRisk = 85; // 75+ is CRITICAL
   components.ageRisk = ageRisk;
-  score += ageRisk * 0.20;
+  score += ageRisk * 0.18;
 
-  // 2. Tobacco Use Risk (20%)
-  let tobaccoRisk = tobaccoUse ? 35 : 5;
+  // 2. Tobacco Use Risk (22%) - INCREASED WEIGHT & IMPACT
+  let tobaccoRisk = 0;
+  if (tobaccoUse === 'true' || tobaccoUse === true) {
+    tobaccoRisk = 50; // Major risk factor for life insurance
+  } else if (tobaccoUse === 'false' || tobaccoUse === false) {
+    tobaccoRisk = 5;
+  } else {
+    tobaccoRisk = 5; // Default to non-smoker if unclear
+  }
   components.tobaccoRisk = tobaccoRisk;
-  score += tobaccoRisk * 0.20;
+  score += tobaccoRisk * 0.22;
 
-  // 3. Family History Risk (20%)
+  // 3. Family History Risk (18%) - INCREASED WEIGHT
   let familyRisk = 0;
   if (familyHistory) {
     const history = familyHistory.toLowerCase();
-    if (history.includes('early heart disease') || history.includes('early death')) familyRisk = 35;
-    else if (history.includes('heart disease') || history.includes('cardiac')) familyRisk = 25;
-    else if (history.includes('cancer')) familyRisk = 30;
-    else if (history.includes('diabetes')) familyRisk = 15;
-    else if (history.includes('stroke')) familyRisk = 20;
-    else familyRisk = 10;
+    if (history.includes('early heart disease') || history.includes('early death') || history.includes('family died young')) familyRisk = 50;
+    else if (history.includes('heart disease') || history.includes('cardiac')) familyRisk = 35;
+    else if (history.includes('cancer')) familyRisk = 40;
+    else if (history.includes('diabetes')) familyRisk = 25;
+    else if (history.includes('stroke')) familyRisk = 30;
+    else familyRisk = 15;
   }
   components.familyHistoryRisk = familyRisk;
-  score += familyRisk * 0.20;
+  score += familyRisk * 0.18;
 
-  // 4. Occupation Risk (15%)
+  // 4. Occupation Risk (17%) - INCREASED WEIGHT
   let occupationRisk = 10;
   if (occupation) {
     const occ = occupation.toLowerCase();
-    if (occ.includes('construction') || occ.includes('mining') || occ.includes('pilot')) occupationRisk = 35;
-    else if (occ.includes('military') || occ.includes('law enforcement')) occupationRisk = 25;
-    else if (occ.includes('driver') || occ.includes('delivery')) occupationRisk = 20;
-    else if (occ.includes('office') || occ.includes('professional')) occupationRisk = 5;
-    else occupationRisk = 10;
+    if (occ.includes('pilot') || occ.includes('mining') || occ.includes('construction')) occupationRisk = 50; // Extremely hazardous
+    else if (occ.includes('military') || occ.includes('law enforcement') || occ.includes('police')) occupationRisk = 35;
+    else if (occ.includes('driver') || occ.includes('delivery') || occ.includes('taxi')) occupationRisk = 28;
+    else if (occ.includes('factory') || occ.includes('manual')) occupationRisk = 20;
+    else if (occ.includes('office') || occ.includes('software') || occ.includes('engineer')) occupationRisk = 5;
+    else occupationRisk = 12;
   }
   components.occupationRisk = occupationRisk;
-  score += occupationRisk * 0.15;
+  score += occupationRisk * 0.17;
 
-  // 5. Income vs Sum Assured Risk (15%)
+  // 5. Income vs Sum Assured Risk (18%) - INCREASED WEIGHT
   let incomeRisk = 0;
   const income = parseInt(monthlyIncome) || 0;
   const cover = parseInt(sumAssured) || 0;
   if (income > 0 && cover > 0) {
     const incomeToRatio = cover / (income * 12);
-    if (incomeToRatio > 50) incomeRisk = 30; // Asking for too much coverage
-    else if (incomeToRatio > 20) incomeRisk = 20;
-    else if (incomeToRatio > 10) incomeRisk = 10;
+    if (incomeToRatio > 100) incomeRisk = 50; // Unrealistic coverage
+    else if (incomeToRatio > 50) incomeRisk = 40; // Too much coverage
+    else if (incomeToRatio > 20) incomeRisk = 30;
+    else if (incomeToRatio > 10) incomeRisk = 15;
     else incomeRisk = 5;
   }
   components.incomeRisk = incomeRisk;
-  score += incomeRisk * 0.15;
+  score += incomeRisk * 0.18;
 
-  // 6. Medical History Risk (10%)
-  let medicalRisk = assessHealthRisk(medicalHistory, preExistingConditions, null);
+  // 6. Medical History & Conditions Risk (15%)
+  let medicalRisk = 0;
+  let conditionCount = 0;
+  
+  if (preExistingConditions) {
+    const conditions = preExistingConditions.toLowerCase();
+    if (conditions.includes('cancer')) { medicalRisk += 50; conditionCount++; }
+    if (conditions.includes('heart') || conditions.includes('cardiac')) { medicalRisk += 45; conditionCount++; }
+    if (conditions.includes('stroke')) { medicalRisk += 40; conditionCount++; }
+    if (conditions.includes('diabetes')) { medicalRisk += 30; conditionCount++; }
+    if (conditions.includes('hypertension') || conditions.includes('blood pressure')) { medicalRisk += 25; conditionCount++; }
+    if (conditions.includes('kidney')) { medicalRisk += 35; conditionCount++; }
+    if (conditions.includes('liver')) { medicalRisk += 35; conditionCount++; }
+    
+    // Multiple conditions compound risk
+    if (conditionCount > 1) {
+      medicalRisk += (conditionCount - 1) * 15;
+    }
+  }
+  
+  if (medicalHistory) {
+    const history = medicalHistory.toLowerCase();
+    if (history.includes('bypass')) medicalRisk += 20;
+    if (history.includes('surgery')) medicalRisk += 10;
+    if (history.includes('hospitalization')) medicalRisk += 15;
+  }
+  
+  medicalRisk = Math.min(medicalRisk, 60); // Cap at 60
   components.medicalHistoryRisk = medicalRisk;
-  score += medicalRisk * 0.10;
+  score += medicalRisk * 0.15;
+
+  // COMORBIDITY MULTIPLIER for Life Insurance
+  let multiplier = 1.0;
+  if (conditionCount >= 2 && userAge > 60 && (tobaccoUse === 'true' || tobaccoUse === true)) {
+    multiplier = 1.30;
+  } else if (conditionCount >= 2 && userAge > 60) {
+    multiplier = 1.20;
+  } else if (conditionCount >= 3) {
+    multiplier = 1.25;
+  } else if (userAge > 70 && (tobaccoUse === 'true' || tobaccoUse === true)) {
+    multiplier = 1.15;
+  }
+  
+  components.comorbidityMultiplier = multiplier;
+  score = score * multiplier;
+
+  const finalScore = Math.min(100, Math.round(score));
 
   return {
-    score: Math.min(100, Math.round(score)),
+    score: finalScore,
     components,
-    insuranceType: 'life'
+    insuranceType: 'life',
+    age: userAge,
+    riskCategory: finalScore < 30 ? 'LOW' : finalScore < 50 ? 'MODERATE' : finalScore < 70 ? 'ELEVATED' : 'HIGH'
   };
 };
 

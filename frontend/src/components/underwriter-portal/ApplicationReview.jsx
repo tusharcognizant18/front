@@ -1,12 +1,33 @@
 import React, { useEffect, useState } from 'react';
 import { applicationAPI, policyAPI, premiumPaymentAPI, underwritingDecisionAPI, underwriterPreferencesAPI, underwriterRulesAPI } from '../../utils/api';
 import { formatDate, getStatusBadge } from '../../utils/helpers';
-import { applyUnderwritingRules, calculateAge, generatePolicy, createPremiumPayment, generateRiskReport, createUnderwritingDecision } from '../../utils/riskEngine';
+import { applyUnderwritingRules, calculateAge, generatePolicy, createPremiumPayment, createUnderwritingDecision } from '../../utils/riskEngine';
+
+// Helper function to format insurance type consistently
+const formatInsuranceType = (type) => {
+  if (!type) return 'N/A';
+  const typeMap = {
+    'health': 'HEALTH',
+    'life': 'LIFE',
+    'motor': 'MOTOR'
+  };
+  return typeMap[type.toLowerCase()] || type.toUpperCase();
+};
+
+// Helper function to get insurance type badge color
+const getInsuranceTypeBadgeColor = (type) => {
+  const colorMap = {
+    'health': 'bg-green-100 text-green-700',
+    'life': 'bg-blue-100 text-blue-700',
+    'motor': 'bg-orange-100 text-orange-700'
+  };
+  return colorMap[type.toLowerCase()] || 'bg-gray-100 text-gray-700';
+};
 
 export default function ApplicationReview() {
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState('all');
+  const [filter, setFilter] = useState('pending');
   const [insuranceTypeFilter, setInsuranceTypeFilter] = useState('all');
   const [reviewingId, setReviewingId] = useState(null);
   const [savingId, setSavingId] = useState(null);
@@ -53,21 +74,21 @@ export default function ApplicationReview() {
     }
     
     if (insuranceTypeFilter !== 'all') {
-      if (app.productType !== insuranceTypeFilter) return false;
+      if ((app.insuranceType || app.productType) !== insuranceTypeFilter) return false;
     }
     
     return true;
   });
 
   const getStatusCount = (status) => {
-    if (status === 'all') return applications.filter(a => insuranceTypeFilter === 'all' || a.productType === insuranceTypeFilter).length;
-    if (status === 'highRisk') return applications.filter(a => a.riskScore > 70 && (insuranceTypeFilter === 'all' || a.productType === insuranceTypeFilter)).length;
-    return applications.filter(a => a.status === status && (insuranceTypeFilter === 'all' || a.productType === insuranceTypeFilter)).length;
+    if (status === 'all') return applications.filter(a => insuranceTypeFilter === 'all' || (a.insuranceType || a.productType) === insuranceTypeFilter).length;
+    if (status === 'highRisk') return applications.filter(a => a.riskScore > 70 && (insuranceTypeFilter === 'all' || (a.insuranceType || a.productType) === insuranceTypeFilter)).length;
+    return applications.filter(a => a.status === status && (insuranceTypeFilter === 'all' || (a.insuranceType || a.productType) === insuranceTypeFilter)).length;
   };
 
   const getInsuranceTypeCount = (type) => {
     if (type === 'all') return applications.filter(a => filter === 'all' || filter === 'highRisk' ? a.riskScore > 70 : a.status === filter).length;
-    let typeApps = applications.filter(a => a.productType === type);
+    let typeApps = applications.filter(a => (a.insuranceType || a.productType) === type);
     if (filter === 'all') return typeApps.length;
     if (filter === 'highRisk') return typeApps.filter(a => a.riskScore > 70).length;
     return typeApps.filter(a => a.status === filter).length;
@@ -265,14 +286,16 @@ export default function ApplicationReview() {
             return (
               <div key={app.id} className="card border border-gray-200 shadow-sm">
                 <div className="card-body">
-                  <div className="grid grid-cols-2 md:grid-cols-6 gap-4 mb-5 pb-4 border-b border-gray-200">
+                  <div className="grid grid-cols-2 md:grid-cols-7 gap-4 mb-5 pb-4 border-b border-gray-200">
                     <div className="space-y-1">
                       <p className="text-xs uppercase font-semibold text-gray-500 tracking-wider">Customer Name</p>
                       <p className="font-bold text-gray-900">{app.name || 'N/A'}</p>
                     </div>
                     <div className="space-y-1">
-                      <p className="text-xs uppercase font-semibold text-gray-500 tracking-wider">Product</p>
-                      <span className="inline-block bg-blue-100 text-blue-700 px-2 py-1 rounded text-xs font-semibold uppercase">{app.productType}</span>
+                      <p className="text-xs uppercase font-semibold text-gray-500 tracking-wider">Insurance Type</p>
+                      <span className={`inline-block ${getInsuranceTypeBadgeColor(app.insuranceType || app.productType)} px-2 py-1 rounded text-xs font-semibold uppercase`}>
+                        {formatInsuranceType(app.insuranceType || app.productType)}
+                      </span>
                     </div>
                     <div className="space-y-1">
                       <p className="text-xs uppercase font-semibold text-gray-500 tracking-wider">Applied</p>
@@ -290,6 +313,17 @@ export default function ApplicationReview() {
                         'bg-green-100 text-green-700'
                       }`}>
                         {app.riskScore}
+                      </span>
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-xs uppercase font-semibold text-gray-500 tracking-wider">Risk Category</p>
+                      <span className={`inline-block px-2 py-1 rounded text-xs font-bold ${
+                        app.riskScore > 70 ? 'bg-red-100 text-red-700' :
+                        app.riskScore > 50 ? 'bg-orange-100 text-orange-700' :
+                        app.riskScore > 30 ? 'bg-yellow-100 text-yellow-700' :
+                        'bg-green-100 text-green-700'
+                      }`}>
+                        {app.riskScore > 70 ? 'HIGH' : app.riskScore > 50 ? 'ELEVATED' : app.riskScore > 30 ? 'MODERATE' : 'LOW'}
                       </span>
                     </div>
                     <div className="space-y-1">

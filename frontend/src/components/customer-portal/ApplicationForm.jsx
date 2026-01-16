@@ -98,12 +98,21 @@ export default function ApplicationForm() {
         if (!formData.height) newErrors.height = 'Height is required';
         if (!formData.medicalHistory) newErrors.medicalHistory = 'Medical history is required';
         if (!formData.preExistingConditions) newErrors.preExistingConditions = 'Pre-existing conditions info is required';
+        if (!formData.currentMedications) newErrors.currentMedications = 'Current medications info is required';
       } else if (formData.insuranceType === 'life') {
         if (!formData.monthlyIncome) newErrors.monthlyIncome = 'Monthly income is required';
+        if (!formData.occupation) newErrors.occupation = 'Occupation is required';
+        if (formData.tobaccoUse === '') newErrors.tobaccoUse = 'Tobacco use status is required';
         if (!formData.medicalHistory) newErrors.medicalHistory = 'Medical history is required';
+        if (!formData.preExistingConditions) newErrors.preExistingConditions = 'Pre-existing conditions info is required';
       } else if (formData.insuranceType === 'motor') {
+        if (!formData.driverAge) newErrors.driverAge = 'Driver age is required';
         if (!formData.drivingExperience) newErrors.drivingExperience = 'Driving experience is required';
+        if (!formData.licenseType) newErrors.licenseType = 'License type is required';
         if (!formData.vehicleAge) newErrors.vehicleAge = 'Vehicle age is required';
+        if (!formData.vehicleCC) newErrors.vehicleCC = 'Engine capacity is required';
+        if (formData.claimFrequency === '') newErrors.claimFrequency = 'Previous claims count is required';
+        if (!formData.vehicleLocation) newErrors.vehicleLocation = 'Vehicle location is required';
         if (!formData.vehicleDetails) newErrors.vehicleDetails = 'Vehicle details are required';
         if (!formData.drivingHistory) newErrors.drivingHistory = 'Driving history is required';
       }
@@ -149,12 +158,21 @@ export default function ApplicationForm() {
         if (!formData.height) newErrors.height = 'Height is required';
         if (!formData.medicalHistory) newErrors.medicalHistory = 'Medical history is required';
         if (!formData.preExistingConditions) newErrors.preExistingConditions = 'Pre-existing conditions info is required';
+        if (!formData.currentMedications) newErrors.currentMedications = 'Current medications info is required';
       } else if (formData.insuranceType === 'life') {
         if (!formData.monthlyIncome) newErrors.monthlyIncome = 'Monthly income is required';
+        if (!formData.occupation) newErrors.occupation = 'Occupation is required';
+        if (formData.tobaccoUse === '') newErrors.tobaccoUse = 'Tobacco use status is required';
         if (!formData.medicalHistory) newErrors.medicalHistory = 'Medical history is required';
+        if (!formData.preExistingConditions) newErrors.preExistingConditions = 'Pre-existing conditions info is required';
       } else if (formData.insuranceType === 'motor') {
+        if (!formData.driverAge) newErrors.driverAge = 'Driver age is required';
         if (!formData.drivingExperience) newErrors.drivingExperience = 'Driving experience is required';
+        if (!formData.licenseType) newErrors.licenseType = 'License type is required';
         if (!formData.vehicleAge) newErrors.vehicleAge = 'Vehicle age is required';
+        if (!formData.vehicleCC) newErrors.vehicleCC = 'Engine capacity is required';
+        if (formData.claimFrequency === '') newErrors.claimFrequency = 'Previous claims count is required';
+        if (!formData.vehicleLocation) newErrors.vehicleLocation = 'Vehicle location is required';
         if (!formData.vehicleDetails) newErrors.vehicleDetails = 'Vehicle details are required';
         if (!formData.drivingHistory) newErrors.drivingHistory = 'Driving history is required';
       }
@@ -209,24 +227,72 @@ export default function ApplicationForm() {
       const premiumResult = calculatePremium(5000, riskScore, formData.coverage); // Base premium of 5000
       const premium = premiumResult.finalPremium || premiumResult;
 
-      // Prepare application data for db.json
-      const applicationData = {
-        ...formData,
+      // Filter application data based on insurance type - ONLY SAVE RELEVANT FIELDS
+      let filteredData = {
+        // Common fields for all insurance types
+        name: formData.name,
+        dob: formData.dob,
         age: age,
-        productType: formData.insuranceType,
+        contactInfo: formData.contactInfo,
+        email: formData.email,
+        insuranceType: formData.insuranceType,
+        productType: formData.insuranceType, // Add productType for display in underwriter dashboard
+        coverage: formData.coverage,
+        sumAssured: formData.sumAssured,
         customerId: user.id,
         status: 'pending',
         riskScore: riskScore,
         premium: premium,
         appliedDate: new Date().toISOString(),
         createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        riskComponents: {
-          ageRisk: age > 50 ? 35 : age > 40 ? 25 : 15,
-          healthRisk: formData.medicalHistory || formData.preExistingConditions ? 25 : 5,
-          lifestyleRisk: formData.tobaccoUse ? 30 : 10,
-          claimHistoryRisk: formData.previousClaims && formData.previousClaims !== 'none' ? 20 : 0
-        }
+        updatedAt: new Date().toISOString()
+      };
+
+      // Add insurance-type-specific fields ONLY
+      if (formData.insuranceType === 'health') {
+        filteredData = {
+          ...filteredData,
+          weight: formData.weight,
+          height: formData.height,
+          bmi: formData.bmi,
+          medicalHistory: formData.medicalHistory,
+          preExistingConditions: formData.preExistingConditions,
+          currentMedications: formData.currentMedications,
+          lifestyleHabits: formData.lifestyleHabits,
+          tobaccoUse: formData.tobaccoUse,
+          documents: formData.documents
+        };
+      } else if (formData.insuranceType === 'life') {
+        filteredData = {
+          ...filteredData,
+          monthlyIncome: formData.monthlyIncome,
+          occupation: formData.occupation,
+          familyHistory: formData.familyHistory,
+          tobaccoUse: formData.tobaccoUse,
+          medicalHistory: formData.medicalHistory,
+          preExistingConditions: formData.preExistingConditions,
+          documents: formData.documents
+        };
+      } else if (formData.insuranceType === 'motor') {
+        filteredData = {
+          ...filteredData,
+          driverAge: formData.driverAge,
+          drivingExperience: formData.drivingExperience,
+          licenseType: formData.licenseType,
+          vehicleAge: formData.vehicleAge,
+          vehicleCC: formData.vehicleCC,
+          vehicleIDV: formData.vehicleIDV,
+          vehicleLocation: formData.vehicleLocation,
+          claimFrequency: formData.claimFrequency,
+          vehicleDetails: formData.vehicleDetails,
+          drivingHistory: formData.drivingHistory,
+          documents: formData.documents
+        };
+      }
+
+      const applicationData = {
+        ...filteredData,
+        riskComponents: riskScoreResult.components || {}
       };
 
       console.log('Submitting application:', applicationData);

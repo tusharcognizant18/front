@@ -54,7 +54,10 @@ export default function HealthDetailsStep({ formData, setFormData, errors }) {
 
           {formData.bmi && (
             <div className="p-3 bg-blue-50 rounded-lg border border-blue-200">
-              <p className="text-sm text-blue-800">BMI: <span className="font-bold">{formData.bmi}</span></p>
+              <p className="text-sm text-blue-800">BMI: <span className="font-bold">{formData.bmi}</span> 
+              <span className="text-xs ml-2 text-gray-600">
+                {formData.bmi < 18.5 ? '(Underweight)' : formData.bmi < 25 ? '(Healthy)' : formData.bmi < 30 ? '(Overweight)' : formData.bmi < 35 ? '(Obese Class 1)' : '(Obese Class 2+)'}
+              </span></p>
             </div>
           )}
 
@@ -67,7 +70,7 @@ export default function HealthDetailsStep({ formData, setFormData, errors }) {
               className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
                 errors.medicalHistory ? 'border-red-500' : 'border-gray-300'
               }`}
-              placeholder="Describe your medical history"
+              placeholder="e.g., Surgery in 2018, Hospitalization for fever in 2022, Any chronic conditions"
               rows="3"
             />
             {errors.medicalHistory && <p className="text-red-500 text-xs mt-1">{errors.medicalHistory}</p>}
@@ -82,21 +85,36 @@ export default function HealthDetailsStep({ formData, setFormData, errors }) {
               className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
                 errors.preExistingConditions ? 'border-red-500' : 'border-gray-300'
               }`}
-              placeholder="List any pre-existing conditions"
+              placeholder="e.g., Diabetes, Hypertension, Heart Disease, Asthma, Kidney Disease, Cancer, Stroke"
               rows="3"
             />
             {errors.preExistingConditions && <p className="text-red-500 text-xs mt-1">{errors.preExistingConditions}</p>}
           </div>
 
           <div>
-            <label className="block text-sm font-semibold text-gray-700 mb-2">Current Medications</label>
+            <label className="block text-sm font-semibold text-gray-700 mb-2">Current Medications *</label>
             <textarea
               name="currentMedications"
               value={formData.currentMedications}
               onChange={handleChange}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder="List current medications"
+              className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                errors.currentMedications ? 'border-red-500' : 'border-gray-300'
+              }`}
+              placeholder="List medications separated by comma. e.g., Aspirin, Metformin 500mg, Lisinopril"
               rows="3"
+            />
+            {errors.currentMedications && <p className="text-red-500 text-xs mt-1">{errors.currentMedications}</p>}
+          </div>
+
+          <div>
+            <label className="block text-sm font-semibold text-gray-700 mb-2">Lifestyle Habits</label>
+            <textarea
+              name="lifestyleHabits"
+              value={formData.lifestyleHabits}
+              onChange={handleChange}
+              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              placeholder="e.g., Smoker, Alcohol consumption, Sedentary lifestyle, Active/Exercise regularly"
+              rows="2"
             />
           </div>
 
@@ -109,8 +127,9 @@ export default function HealthDetailsStep({ formData, setFormData, errors }) {
                 onChange={handleChange}
                 className="w-4 h-4 rounded border-gray-300"
               />
-              <span className="text-sm font-semibold text-gray-700">Do you use tobacco products?</span>
+              <span className="text-sm font-semibold text-gray-700">Do you use tobacco/smoking products?</span>
             </label>
+            <p className="text-xs text-gray-500 ml-7 mt-1">Tobacco use significantly increases health risks</p>
           </div>
         </>
       )}
@@ -134,6 +153,38 @@ export default function HealthDetailsStep({ formData, setFormData, errors }) {
           </div>
 
           <div>
+            <label className="block text-sm font-semibold text-gray-700 mb-2">Occupation *</label>
+            <input
+              type="text"
+              name="occupation"
+              value={formData.occupation}
+              onChange={handleChange}
+              className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                errors.occupation ? 'border-red-500' : 'border-gray-300'
+              }`}
+              placeholder="e.g., Software Engineer, Construction Worker, Pilot, Driver, Office Manager"
+            />
+            {errors.occupation && <p className="text-red-500 text-xs mt-1">{errors.occupation}</p>}
+          </div>
+
+          <div>
+            <label className="block text-sm font-semibold text-gray-700 mb-2">Do you use tobacco/smoking? *</label>
+            <select
+              name="tobaccoUse"
+              value={formData.tobaccoUse}
+              onChange={(e) => setFormData(prev => ({ ...prev, tobaccoUse: e.target.value === 'true' }))}
+              className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                errors.tobaccoUse ? 'border-red-500' : 'border-gray-300'
+              }`}
+            >
+              <option value="">Select...</option>
+              <option value="false">No</option>
+              <option value="true">Yes</option>
+            </select>
+            {errors.tobaccoUse && <p className="text-red-500 text-xs mt-1">{errors.tobaccoUse}</p>}
+          </div>
+
+          <div>
             <label className="block text-sm font-semibold text-gray-700 mb-2">Medical History *</label>
             <textarea
               name="medicalHistory"
@@ -142,10 +193,25 @@ export default function HealthDetailsStep({ formData, setFormData, errors }) {
               className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
                 errors.medicalHistory ? 'border-red-500' : 'border-gray-300'
               }`}
-              placeholder="Medical history"
+              placeholder="Include any surgeries, hospitalizations, chronic conditions"
               rows="3"
             />
             {errors.medicalHistory && <p className="text-red-500 text-xs mt-1">{errors.medicalHistory}</p>}
+          </div>
+
+          <div>
+            <label className="block text-sm font-semibold text-gray-700 mb-2">Pre-existing Conditions *</label>
+            <textarea
+              name="preExistingConditions"
+              value={formData.preExistingConditions}
+              onChange={handleChange}
+              className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                errors.preExistingConditions ? 'border-red-500' : 'border-gray-300'
+              }`}
+              placeholder="e.g., Diabetes, Heart Disease, Hypertension, etc. Write 'None' if no conditions"
+              rows="3"
+            />
+            {errors.preExistingConditions && <p className="text-red-500 text-xs mt-1">{errors.preExistingConditions}</p>}
           </div>
 
           <div>
@@ -155,7 +221,7 @@ export default function HealthDetailsStep({ formData, setFormData, errors }) {
               value={formData.familyHistory}
               onChange={handleChange}
               className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder="Family health history"
+              placeholder="e.g., Father had heart disease, Mother had cancer, Sibling with diabetes"
               rows="3"
             />
           </div>
@@ -166,6 +232,21 @@ export default function HealthDetailsStep({ formData, setFormData, errors }) {
       {formData.insuranceType === 'motor' && (
         <>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-1">Driver Age (years) *</label>
+              <input
+                type="number"
+                name="driverAge"
+                value={formData.driverAge}
+                onChange={handleChange}
+                className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                  errors.driverAge ? 'border-red-500' : 'border-gray-300'
+                }`}
+                placeholder="Age of primary driver"
+              />
+              {errors.driverAge && <p className="text-red-500 text-xs mt-1">{errors.driverAge}</p>}
+            </div>
+
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-1">Driving Experience (years) *</label>
               <input
@@ -179,6 +260,26 @@ export default function HealthDetailsStep({ formData, setFormData, errors }) {
                 placeholder="Years of experience"
               />
               {errors.drivingExperience && <p className="text-red-500 text-xs mt-1">{errors.drivingExperience}</p>}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-1">License Type *</label>
+              <select
+                name="licenseType"
+                value={formData.licenseType}
+                onChange={handleChange}
+                className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                  errors.licenseType ? 'border-red-500' : 'border-gray-300'
+                }`}
+              >
+                <option value="">Select...</option>
+                <option value="2-wheeler">2-wheeler</option>
+                <option value="4-wheeler">4-wheeler</option>
+                <option value="commercial">Commercial</option>
+              </select>
+              {errors.licenseType && <p className="text-red-500 text-xs mt-1">{errors.licenseType}</p>}
             </div>
 
             <div>
@@ -197,6 +298,73 @@ export default function HealthDetailsStep({ formData, setFormData, errors }) {
             </div>
           </div>
 
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-1">Engine Capacity (CC) *</label>
+              <input
+                type="number"
+                name="vehicleCC"
+                value={formData.vehicleCC}
+                onChange={handleChange}
+                className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                  errors.vehicleCC ? 'border-red-500' : 'border-gray-300'
+                }`}
+                placeholder="Engine CC (e.g., 1200)"
+              />
+              {errors.vehicleCC && <p className="text-red-500 text-xs mt-1">{errors.vehicleCC}</p>}
+            </div>
+
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-1">Previous Claims (count) *</label>
+              <input
+                type="number"
+                name="claimFrequency"
+                value={formData.claimFrequency}
+                onChange={handleChange}
+                className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                  errors.claimFrequency ? 'border-red-500' : 'border-gray-300'
+                }`}
+                placeholder="Number of claims (0, 1, 2, 3+)"
+                min="0"
+              />
+              {errors.claimFrequency && <p className="text-red-500 text-xs mt-1">{errors.claimFrequency}</p>}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-1">Vehicle Location *</label>
+              <select
+                name="vehicleLocation"
+                value={formData.vehicleLocation}
+                onChange={handleChange}
+                className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                  errors.vehicleLocation ? 'border-red-500' : 'border-gray-300'
+                }`}
+              >
+                <option value="">Select...</option>
+                <option value="Zone A">Zone A (High traffic urban)</option>
+                <option value="Zone B">Zone B (Low traffic/rural)</option>
+              </select>
+              {errors.vehicleLocation && <p className="text-red-500 text-xs mt-1">{errors.vehicleLocation}</p>}
+            </div>
+
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-1">Vehicle Details *</label>
+              <input
+                type="text"
+                name="vehicleDetails"
+                value={formData.vehicleDetails}
+                onChange={handleChange}
+                className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                  errors.vehicleDetails ? 'border-red-500' : 'border-gray-300'
+                }`}
+                placeholder="e.g., Honda City 2020, Maruti Swift 2015"
+              />
+              {errors.vehicleDetails && <p className="text-red-500 text-xs mt-1">{errors.vehicleDetails}</p>}
+            </div>
+          </div>
+
           <div>
             <label className="block text-sm font-semibold text-gray-700 mb-2">Driving History *</label>
             <textarea
@@ -206,20 +374,20 @@ export default function HealthDetailsStep({ formData, setFormData, errors }) {
               className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
                 errors.drivingHistory ? 'border-red-500' : 'border-gray-300'
               }`}
-              placeholder="Describe your driving history"
+              placeholder="e.g., Clean record, No accidents, 1 accident in 2020, Multiple violations"
               rows="3"
             />
             {errors.drivingHistory && <p className="text-red-500 text-xs mt-1">{errors.drivingHistory}</p>}
           </div>
 
           <div>
-            <label className="block text-sm font-semibold text-gray-700 mb-2">Previous Claims</label>
+            <label className="block text-sm font-semibold text-gray-700 mb-2">Previous Claims Details</label>
             <textarea
               name="previousClaims"
               value={formData.previousClaims}
               onChange={handleChange}
               className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder="List any previous claims"
+              placeholder="Describe any previous insurance claims"
               rows="3"
             />
           </div>
