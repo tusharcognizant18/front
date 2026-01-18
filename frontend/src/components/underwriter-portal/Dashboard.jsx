@@ -147,20 +147,59 @@ export default function UnderwriterDashboard() {
           <h2 className="text-xl font-bold">Underwriting Rules & Decision Matrix</h2>
         </div>
         <div className="card-body">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {underwritingRules.map((rule, idx) => (
-              <div key={idx} className="border border-gray-200 rounded-lg p-4 bg-white hover:shadow-md transition-shadow">
-                <div className="font-bold text-gray-900 mb-3">{rule.label}</div>
-                <div className="text-sm space-y-2 mb-3 text-gray-700">
-                  <p><strong>Score Range:</strong> {rule.score}</p>
-                  <p><strong>Decision:</strong> <span className={`font-semibold ${rule.decision === 'APPROVED' ? 'text-green-700' : rule.decision === 'DECLINED' ? 'text-red-700' : 'text-yellow-700'}`}>{rule.decision}</span></p>
-                  <p><strong>Premium:</strong> {rule.discount}</p>
+              <div key={idx} className={`border border-gray-200 rounded-lg p-6 bg-white hover:shadow-lg transition-shadow ${
+                rule.label.includes('LOW') ? 'border-l-4 border-l-emerald-600' :
+                rule.label.includes('MODERATE') ? 'border-l-4 border-l-amber-600' :
+                'border-l-4 border-l-slate-700'
+              }`}>
+                <div className="flex items-center justify-between mb-4">
+                  <div className={`font-bold text-lg ${
+                    rule.label.includes('LOW') ? 'text-emerald-700' :
+                    rule.label.includes('MODERATE') ? 'text-amber-700' :
+                    'text-slate-800'
+                  }`}>{rule.label}</div>
+                  <div className={`text-2xl font-bold ${
+                    rule.label.includes('LOW') ? 'text-emerald-600' :
+                    rule.label.includes('MODERATE') ? 'text-amber-600' :
+                    'text-slate-700'
+                  }`}>
+                    {rule.label.includes('LOW') ? '✓' :
+                     rule.label.includes('MODERATE') ? '○' :
+                     '→'}
+                  </div>
                 </div>
-                <div className="text-xs border-t border-gray-200 pt-3">
-                  <p className="font-semibold text-gray-900 mb-2">Rules:</p>
-                  <ul className="space-y-1 text-gray-600">
-                    {rule.rules.map((r, i) => (
-                      <li key={i} className="list-disc list-inside">{r}</li>
+                <div className="text-sm space-y-3 mb-5 text-gray-800">
+                  <div>
+                    <p className="font-semibold text-gray-700">Score Range</p>
+                    <p className={`text-base font-bold ${
+                      rule.label.includes('LOW') ? 'text-emerald-700' :
+                      rule.label.includes('MODERATE') ? 'text-amber-700' :
+                      'text-slate-800'
+                    }`}>{rule.score}</p>
+                  </div>
+                  <div>
+                    <p className="font-semibold text-gray-700">Decision</p>
+                    <span className={`inline-block px-3 py-1 rounded font-semibold text-sm ${
+                      rule.decision === 'APPROVED' ? 'bg-emerald-100 text-emerald-800' : 
+                      rule.decision === 'MANUAL_REVIEW' ? 'bg-slate-100 text-slate-800' : 
+                      'bg-gray-100 text-gray-800'
+                    }`}>{rule.decision.replace(/_/g, ' ')}</span>
+                  </div>
+                  <div>
+                    <p className="font-semibold text-gray-700">Premium</p>
+                    <p className="text-blue-700 font-bold">{rule.discount}</p>
+                  </div>
+                </div>
+                <div className="border-t border-gray-200 pt-4">
+                  <p className="font-semibold text-gray-800 text-sm mb-3">Key Points</p>
+                  <ul className="space-y-2 text-sm text-gray-700">
+                    {rule.rules.slice(0, 3).map((r, i) => (
+                      <li key={i} className="flex items-start">
+                        <span className="mr-2 font-bold text-gray-400">•</span>
+                        <span>{r}</span>
+                      </li>
                     ))}
                   </ul>
                 </div>

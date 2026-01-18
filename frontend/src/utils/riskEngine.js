@@ -232,7 +232,7 @@ const calculateMotorRiskScore = (applicationData, customerData) => {
     score: finalMotorScore,
     components,
     insuranceType: 'motor',
-    riskCategory: finalMotorScore < 30 ? 'LOW' : finalMotorScore < 50 ? 'MODERATE' : finalMotorScore < 70 ? 'ELEVATED' : 'HIGH'
+    riskCategory: finalMotorScore < 40 ? 'LOW' : finalMotorScore < 70 ? 'MODERATE' : 'HIGH'
   };
 };
 
@@ -403,7 +403,7 @@ const calculateHealthRiskScore = (applicationData, customerData) => {
     insuranceType: 'health',
     bmi: bmiValue,
     age: userAge,
-    riskCategory: finalScore < 30 ? 'LOW' : finalScore < 50 ? 'MODERATE' : finalScore < 70 ? 'ELEVATED' : 'HIGH'
+    riskCategory: finalScore < 40 ? 'LOW' : finalScore < 70 ? 'MODERATE' : 'HIGH'
   };
 };
 
@@ -547,7 +547,7 @@ const calculateLifeRiskScore = (applicationData, customerData) => {
     components,
     insuranceType: 'life',
     age: userAge,
-    riskCategory: finalScore < 30 ? 'LOW' : finalScore < 50 ? 'MODERATE' : finalScore < 70 ? 'ELEVATED' : 'HIGH'
+    riskCategory: finalScore < 40 ? 'LOW' : finalScore < 70 ? 'MODERATE' : 'HIGH'
   };
 };
 
@@ -648,31 +648,44 @@ export const applyUnderwritingRules = (riskScore, age, applicationData) => {
     };
   }
 
-  if (riskScore < 70) {
-    rules.push('ELEVATED_RISK');
-    limits.coverage = 'LIMITED';
-    limits.premiumFactor = 1.5; // 50% surcharge
-    exclusions.push('High-risk activities');
+  // Risk score-based rules - UPDATED: 3 Categories (Low, Moderate, High)
+  if (riskScore < 40) {
+    rules.push('LOW_RISK');
+    limits.coverage = 'STANDARD';
+    limits.premiumFactor = 0.85; // 15% discount
     return {
-      result: 'REVIEW_REQUIRED',
-      reason: 'Elevated risk profile. Requires manual underwriter review.',
+      result: 'APPROVED',
+      reason: 'Low risk profile. Auto-approved with standard coverage.',
       rules,
       exclusions,
       limits
     };
   }
 
-  // High risk
+  if (riskScore < 70) {
+    rules.push('MODERATE_RISK');
+    limits.coverage = 'STANDARD';
+    limits.premiumFactor = 1.2; // 20% surcharge
+    return {
+      result: 'APPROVED',
+      reason: 'Moderate risk profile. Approved with standard terms and conditions.',
+      rules,
+      exclusions,
+      limits
+    };
+  }
+
+  // High risk (70+)
   rules.push('HIGH_RISK');
-  limits.coverage = 'RESTRICTED';
-  limits.premiumFactor = 2.0; // Double premium
+  limits.coverage = 'LIMITED';
+  limits.premiumFactor = 1.8; // 80% surcharge
+  exclusions.push('Pre-existing conditions (waiting period applies)');
   exclusions.push('High-risk activities');
-  exclusions.push('Hazardous occupations');
   
   if (riskScore >= 85) {
     return {
       result: 'DECLINED',
-      reason: 'Risk score exceeds acceptable threshold. Application declined.',
+      reason: 'Risk score exceeds acceptable threshold. Application requires detailed review or may be declined.',
       rules,
       exclusions,
       limits

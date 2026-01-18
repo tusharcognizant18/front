@@ -48,6 +48,11 @@ desktop.ini
 dist/
 build/
 
+# Local documentation (not to be pushed)
+RISK_CATEGORY_EXAMPLES.md
+INTERVIEW_GUIDE.md
+TECHNICAL_ARCHITECTURE.md
+
 # Temporary files
 *.tmp
 *.temp
