@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
-import { policyAPI, applicationAPI } from '../../utils/api';
+import { policyAPI, applicationAPI, premiumPaymentAPI } from '../../utils/api';
 import { formatCurrency, formatDate, getStatusBadge, getPremiumValue } from '../../utils/helpers';
 
 export default function PolicyList() {
@@ -146,11 +146,33 @@ export default function PolicyList() {
   useEffect(() => {
     const loadData = async () => {
       try {
-        const policyResponse = await policyAPI.getByCustomer(user.id);
-        const policyData = policyResponse.data || [];
+        const [policyResponse, paymentResponse] = await Promise.all([
+          policyAPI.getByCustomer(user.id),
+          premiumPaymentAPI.getByCustomer(user.id)
+        ]);
         
-        if (policyData.length > 0) {
-          setPolicies(policyData);
+        const policyData = policyResponse.data || [];
+        const paymentData = paymentResponse.data || [];
+        
+        // Create map of policyId to payment details
+        const paymentMap = {};
+        paymentData.forEach(p => {
+          paymentMap[p.policyId] = p;
+        });
+        
+        // Enhance policies with payment status
+        const enhancedPolicies = policyData.map(policy => {
+          const payment = paymentMap[policy.id];
+          return {
+            ...policy,
+            premiumPayment: payment,
+            // Update status based on payment status
+            displayStatus: payment?.status === 'PAID' ? 'paid' : policy.status
+          };
+        });
+        
+        if (enhancedPolicies.length > 0) {
+          setPolicies(enhancedPolicies);
         } else {
           const appResponse = await applicationAPI.getByCustomer(user.id);
           const appData = appResponse.data || [];
@@ -166,7 +188,8 @@ export default function PolicyList() {
                 startDate: app.appliedDate,
                 endDate: new Date(new Date(app.appliedDate).getTime() + 365 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
                 renewalDate: new Date(new Date(app.appliedDate).getTime() + 355 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-                status: 'active'
+                status: 'active',
+                displayStatus: 'active'
               }));
               setPolicies(createdPolicies);
             } else {
@@ -186,107 +209,121 @@ export default function PolicyList() {
     loadData();
   }, [user.id]);
 
-  if (loading) return <div className="text-center py-8">Loading policies...</div>;
+  if (loading) return <div className="text-center py-16 px-3 sm:px-4 lg:px-6"><p className="text-slate-600">Loading policies...</p></div>;
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl md:text-3xl font-bold">My Policies</h1>
+    <div className="space-y-6 px-3 sm:px-4 lg:px-6 pb-8">
+      <div>
+        <h1 className="text-3xl font-bold text-slate-900">My Policies</h1>
+        <p className="text-slate-600 text-sm mt-2">View and manage all your active insurance policies</p>
+      </div>
 
       {policies.length === 0 ? (
-        <div className="card">
-          <div className="card-body text-center py-12">
-            <p className="text-gray-600 mb-4">No active policies yet.</p>
+        <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+          <div className="p-8 md:p-12 text-center">
+            <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-4">
+              <svg className="w-8 h-8 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </div>
+            <h3 className="text-lg font-semibold text-slate-900 mb-2">No Active Policies Yet</h3>
+            <p className="text-slate-600 mb-6">Policies are automatically created when your application is approved</p>
           </div>
         </div>
       ) : (
         <div className="space-y-4">
           {policies
             .sort((a, b) => {
-              // Approved (not paid) policies first
               if (a.status !== 'paid' && b.status === 'paid') return -1;
               if (a.status === 'paid' && b.status !== 'paid') return 1;
-              // Then by date (newest first)
               return new Date(b.startDate) - new Date(a.startDate);
             })
             .map(policy => (
-            <div key={policy.id} className="card hover:shadow-lg transition-shadow">
-              <div className="card-body p-4 md:p-6">
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
+            <div key={policy.id} className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+              <div className="p-5 sm:p-6">
+                {/* Header Row */}
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5 pb-5 border-b border-slate-200">
                   <div>
-                    <p className="text-gray-600 text-sm">Policy ID</p>
-                    <p className="font-semibold text-sm">{policy.id}</p>
+                    <p className="text-xs font-semibold text-slate-600 uppercase tracking-wider">Policy ID</p>
+                    <p className="font-mono text-sm font-semibold text-slate-900 mt-1">{policy.id}</p>
                   </div>
-                  <div>
-                    <p className="text-gray-600 text-sm">Product</p>
-                    <p className="font-semibold capitalize">{policy.productType}</p>
-                  </div>
-                  <div>
-                    <p className="text-gray-600 text-sm">Coverage</p>
-                    <p className="font-semibold">{policy.coverage}</p>
-                  </div>
-                  <div>
-                    <p className="text-gray-600 text-sm">Status</p>
-                    {policy.status === 'paid' ? (
-                        <span className="badge-success">PAID</span>
+                  <div className="flex flex-wrap gap-3">
+                    <div className="text-right">
+                      <p className="text-xs font-semibold text-slate-600 uppercase tracking-wider">Premium</p>
+                      <p className="text-lg font-bold text-indigo-600 mt-1">₹{getPremiumValue(policy.premium)}</p>
+                    </div>
+                    {(policy.displayStatus || policy.status) === 'paid' ? (
+                      <div className="px-3 py-2 bg-emerald-100 rounded-full border border-emerald-300">
+                        <span className="font-bold text-xs text-emerald-700 uppercase tracking-wider">PAID</span>
+                      </div>
                     ) : (
-                        <span className="text-amber-600 font-semibold text-sm">Pending</span>
+                      <div className="px-3 py-2 bg-amber-100 rounded-full border border-amber-300">
+                        <span className="font-bold text-xs text-amber-700 uppercase tracking-wider">Pending</span>
+                      </div>
                     )}
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pb-4 border-b">
+                {/* Details Grid */}
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-5">
                   <div>
-                    <p className="text-gray-600 text-sm">Premium</p>
-                    <p className="font-bold text-lg text-primary">₹{getPremiumValue(policy.premium)}</p>
+                    <p className="text-xs font-semibold text-slate-600 uppercase tracking-wider">Product Type</p>
+                    <p className="font-semibold text-slate-900 mt-1 capitalize">{policy.productType}</p>
                   </div>
                   <div>
-                    <p className="text-gray-600 text-sm">Start Date</p>
-                    <p className="font-semibold text-sm">{formatDate(policy.startDate)}</p>
+                    <p className="text-xs font-semibold text-slate-600 uppercase tracking-wider">Coverage</p>
+                    <p className="font-semibold text-slate-900 mt-1 capitalize">{policy.coverage}</p>
                   </div>
                   <div>
-                    <p className="text-gray-600 text-sm">End Date</p>
-                    <p className="font-semibold text-sm">{formatDate(policy.endDate)}</p>
+                    <p className="text-xs font-semibold text-slate-600 uppercase tracking-wider">Start Date</p>
+                    <p className="font-semibold text-slate-900 mt-1">{formatDate(policy.startDate)}</p>
                   </div>
                   <div>
-                    <p className="text-gray-600 text-sm">Renewal</p>
-                    <p className="font-semibold text-sm">{formatDate(policy.renewalDate)}</p>
+                    <p className="text-xs font-semibold text-slate-600 uppercase tracking-wider">End Date</p>
+                    <p className="font-semibold text-slate-900 mt-1">{formatDate(policy.endDate)}</p>
                   </div>
                 </div>
 
-                {activePaymentPolicy === policy.id ? (
-                  <div />
-                ) : (
-                  <div className="mt-4 flex gap-2 flex-wrap">
+                {/* Action Buttons */}
+                <div className="flex gap-3 flex-wrap">
+                  <button 
+                    onClick={() => handleDownloadPDF(policy)}
+                    className="px-4 py-2 rounded-lg border-2 border-slate-300 text-slate-700 font-semibold text-sm hover:bg-slate-50 transition-all duration-200 active:scale-95"
+                  >
+                    Download PDF
+                  </button>
+                  {(policy.displayStatus || policy.status) !== 'paid' && (
                     <button 
-                      onClick={() => handleDownloadPDF(policy)}
-                      className="btn-secondary text-sm"
+                      onClick={() => handlePayNow(policy)}
+                      className="px-4 py-2 rounded-lg bg-gradient-to-r from-indigo-600 to-indigo-700 text-white font-semibold text-sm hover:shadow-lg hover:shadow-indigo-600/30 transition-all duration-200 active:scale-95"
                     >
-                      Download PDF
+                      Pay Now
                     </button>
-                    {policy.status !== 'paid' && (
-                      <button 
-                        onClick={() => handlePayNow(policy)}
-                        className="btn-primary text-sm"
-                      >
-                        Pay Now
-                      </button>
-                    )}
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
             </div>
           ))}
         </div>
       )}
 
-      <div className="card bg-blue-50 border border-blue-200">
-        <div className="card-body">
-          <h3 className="font-bold mb-3">About Your Policies</h3>
-          <ul className="text-sm text-gray-700 space-y-2">
-            <li>• Policies are automatically created when your application is approved</li>
-            <li>• Download your policy document anytime for records</li>
-          </ul>
-        </div>
+      {/* Info Card */}
+      <div className="bg-gradient-to-r from-indigo-50 to-blue-50 rounded-xl border border-indigo-200 p-5 sm:p-6">
+        <h3 className="font-bold text-slate-900 mb-3">About Your Policies</h3>
+        <ul className="text-sm text-slate-700 space-y-2">
+          <li className="flex gap-2">
+            <span className="text-indigo-600 font-bold">•</span>
+            <span>Policies are automatically created when your application is approved</span>
+          </li>
+          <li className="flex gap-2">
+            <span className="text-indigo-600 font-bold">•</span>
+            <span>Download your policy document anytime for your records</span>
+          </li>
+          <li className="flex gap-2">
+            <span className="text-indigo-600 font-bold">•</span>
+            <span>Complete payment before the renewal date to keep your policy active</span>
+          </li>
+        </ul>
       </div>
     </div>
   );

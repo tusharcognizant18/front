@@ -62,15 +62,18 @@ export default function DocumentUploadStep({ formData, setFormData, errors }) {
 
   return (
     <div className="space-y-5">
-      <h2 className="text-2xl font-bold text-gray-800">Upload Documents</h2>
+      <div>
+        <h3 className="text-lg font-bold text-slate-900">Upload Your Documents</h3>
+        <p className="text-sm text-slate-600 mt-1">Upload supporting documents for verification</p>
+      </div>
 
-      <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-        <p className="text-sm text-blue-800">
-          <strong>Supported formats:</strong> PDF, DOC, DOCX, JPG, JPEG, PNG (Max 5MB per file)
+      <div className="bg-indigo-50 border border-indigo-200 rounded-lg p-4">
+        <p className="text-sm text-indigo-900">
+          <span className="font-semibold">Supported formats:</span> PDF, DOC, DOCX, JPG, JPEG, PNG (Max 5MB per file)
         </p>
       </div>
 
-      <div className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center hover:border-blue-400 hover:bg-blue-50 transition cursor-pointer"
+      <div className="border-2 border-dashed border-slate-300 rounded-lg p-8 text-center hover:border-indigo-400 hover:bg-indigo-50/30 transition cursor-pointer bg-slate-50"
            onClick={() => fileInputRef.current?.click()}>
         <input
           ref={fileInputRef}
@@ -80,30 +83,41 @@ export default function DocumentUploadStep({ formData, setFormData, errors }) {
           accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
           className="hidden"
         />
-        <div className="text-4xl mb-2">📄</div>
-        <p className="font-semibold text-gray-700">Click to upload documents</p>
-        <p className="text-sm text-gray-500 mt-1">or drag and drop your files here</p>
+        <svg className="w-12 h-12 text-slate-400 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+        </svg>
+        <p className="font-semibold text-slate-900">Click to upload documents</p>
+        <p className="text-sm text-slate-600 mt-2">or drag and drop your files here</p>
       </div>
 
-      {errors.documents && <p className="text-red-500 text-sm mt-2">{errors.documents}</p>}
+      {errors.documents && <p className="text-red-600 text-sm mt-2 font-medium">{errors.documents}</p>}
 
       {/* Documents List */}
       {formData.documents.length > 0 && (
         <div className="space-y-3">
-          <h3 className="font-semibold text-lg text-gray-800">Uploaded Documents ({formData.documents.length})</h3>
+          <div className="flex items-center justify-between">
+            <h3 className="font-semibold text-slate-900">Uploaded Documents</h3>
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-100 text-indigo-800">
+              {formData.documents.length}
+            </span>
+          </div>
           <div className="space-y-2">
             {formData.documents.map((doc, index) => (
-              <div key={index} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg border border-gray-200">
+              <div key={index} className="flex items-center justify-between p-4 bg-slate-50 rounded-lg border border-slate-200 hover:border-slate-300 transition">
                 <div className="flex items-center gap-3 flex-1 min-w-0">
-                  <span className="text-xl font-bold text-gray-600">@</span>
+                  <div className="w-10 h-10 bg-indigo-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                    <svg className="w-5 h-5 text-indigo-600" fill="currentColor" viewBox="0 0 20 20">
+                      <path d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4z" />
+                    </svg>
+                  </div>
                   <div className="min-w-0">
-                    <p className="font-medium text-gray-800 truncate">{doc.name}</p>
-                    <p className="text-xs text-gray-500">{formatFileSize(doc.size)}</p>
+                    <p className="font-medium text-slate-900 truncate">{doc.name}</p>
+                    <p className="text-xs text-slate-600 mt-0.5">{formatFileSize(doc.size)}</p>
                   </div>
                 </div>
                 <button
                   onClick={() => removeDocument(index)}
-                  className="text-red-500 hover:text-red-700 font-semibold text-sm ml-4"
+                  className="ml-4 px-3 py-1 rounded-lg text-red-600 hover:bg-red-50 border border-red-200 font-medium text-xs transition"
                 >
                   Remove
                 </button>

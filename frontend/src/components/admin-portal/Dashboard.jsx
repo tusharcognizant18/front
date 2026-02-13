@@ -258,56 +258,56 @@ export default function Dashboard() {
     }, 250);
   };
 
-  if (loading) return <div className="text-center py-8">Loading dashboard...</div>;
+  if (loading) return <div className="text-center py-8 text-sm sm:text-base">Loading dashboard...</div>;
 
   return (
-    <div className="space-y-6 pb-8">
+    <div className="space-y-4 md:space-y-6 px-2 sm:px-4 md:px-0 pb-4">
       {/* Header */}
       <div>
-        <h1 className="text-3xl font-bold">Admin Dashboard</h1>
-        <p className="text-gray-600 mt-1">Business metrics and analytics overview</p>
+        <h1 className="text-2xl sm:text-3xl font-bold">Admin Dashboard</h1>
+        <p className="text-gray-600 text-sm sm:text-base mt-1">Business metrics and analytics overview</p>
       </div>
 
       {/* Key Metrics Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3 md:gap-4">
         <div className="card">
-          <div className="card-body">
-            <p className="text-gray-600 text-sm">Total Customers</p>
-            <p className="text-3xl font-bold text-blue-600 mt-1">{stats.totalCustomers}</p>
+          <div className="card-body p-3 sm:p-4">
+            <p className="text-gray-600 text-xs sm:text-sm">Total Customers</p>
+            <p className="text-2xl sm:text-3xl font-bold text-blue-600 mt-1">{stats.totalCustomers}</p>
           </div>
         </div>
         <div className="card">
-          <div className="card-body">
-            <p className="text-gray-600 text-sm">Total Applications</p>
-            <p className="text-3xl font-bold text-purple-600 mt-1">{stats.totalApplications}</p>
+          <div className="card-body p-3 sm:p-4">
+            <p className="text-gray-600 text-xs sm:text-sm">Total Applications</p>
+            <p className="text-2xl sm:text-3xl font-bold text-purple-600 mt-1">{stats.totalApplications}</p>
           </div>
         </div>
         <div className="card">
-          <div className="card-body">
-            <p className="text-gray-600 text-sm">Total Policies</p>
-            <p className="text-3xl font-bold text-green-600 mt-1">{stats.totalPolicies}</p>
+          <div className="card-body p-3 sm:p-4">
+            <p className="text-gray-600 text-xs sm:text-sm">Total Policies</p>
+            <p className="text-2xl sm:text-3xl font-bold text-green-600 mt-1">{stats.totalPolicies}</p>
           </div>
         </div>
         <div className="card">
-          <div className="card-body">
-            <p className="text-gray-600 text-sm">Avg Risk Score</p>
-            <p className="text-3xl font-bold text-yellow-600 mt-1">{stats.avgRiskScore}</p>
+          <div className="card-body p-3 sm:p-4">
+            <p className="text-gray-600 text-xs sm:text-sm">Avg Risk Score</p>
+            <p className="text-2xl sm:text-3xl font-bold text-yellow-600 mt-1">{stats.avgRiskScore}</p>
           </div>
         </div>
         <div className="card">
-          <div className="card-body">
-            <p className="text-gray-600 text-sm">Approval Rate</p>
-            <p className="text-3xl font-bold text-teal-600 mt-1">{stats.approvalRate}%</p>
+          <div className="card-body p-3 sm:p-4">
+            <p className="text-gray-600 text-xs sm:text-sm">Approval Rate</p>
+            <p className="text-2xl sm:text-3xl font-bold text-teal-600 mt-1">{stats.approvalRate}%</p>
           </div>
         </div>
       </div>
 
       {/* Yearly Application Trends Chart */}
-      <div className="card">
+      <div className="card overflow-x-auto">
         <div className="card-header border-b">
-          <h2 className="text-lg font-bold">Yearly Application Trends (Last 5 Years)</h2>
+          <h2 className="text-base sm:text-lg font-bold">Yearly Application Trends (Last 5 Years)</h2>
         </div>
-        <div className="card-body flex justify-center">
+        <div className="card-body flex justify-center p-2 sm:p-4">
           <ResponsiveContainer width="100%" height={300}>
             <BarChart data={chartData.yearlyData}>
               <CartesianGrid strokeDasharray="3 3" />
@@ -325,29 +325,29 @@ export default function Dashboard() {
       </div>
 
       {/* Risk Metrics Summary */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 md:gap-4">
         <div className="card">
-          <div className="card-body">
-            <p className="text-gray-600 text-sm">Low Risk</p>
-            <p className="text-3xl font-bold text-green-600 mt-1">{chartData.riskMetrics.lowRiskCount}</p>
+          <div className="card-body p-3 sm:p-4">
+            <p className="text-gray-600 text-xs sm:text-sm">Low Risk</p>
+            <p className="text-2xl sm:text-3xl font-bold text-green-600 mt-1">{chartData.riskMetrics.lowRiskCount}</p>
           </div>
         </div>
         <div className="card">
-          <div className="card-body">
-            <p className="text-gray-600 text-sm">Medium Risk</p>
-            <p className="text-3xl font-bold text-yellow-600 mt-1">{chartData.riskMetrics.mediumRiskCount}</p>
+          <div className="card-body p-3 sm:p-4">
+            <p className="text-gray-600 text-xs sm:text-sm">Medium Risk</p>
+            <p className="text-2xl sm:text-3xl font-bold text-yellow-600 mt-1">{chartData.riskMetrics.mediumRiskCount}</p>
           </div>
         </div>
         <div className="card">
-          <div className="card-body">
-            <p className="text-gray-600 text-sm">High Risk</p>
-            <p className="text-3xl font-bold text-red-600 mt-1">{chartData.riskMetrics.highRiskCount}</p>
+          <div className="card-body p-3 sm:p-4">
+            <p className="text-gray-600 text-xs sm:text-sm">High Risk</p>
+            <p className="text-2xl sm:text-3xl font-bold text-red-600 mt-1">{chartData.riskMetrics.highRiskCount}</p>
           </div>
         </div>
         <div className="card">
-          <div className="card-body">
-            <p className="text-gray-600 text-sm">High Risk %</p>
-            <p className="text-3xl font-bold text-red-600 mt-1">{chartData.riskMetrics.highRiskPercent}%</p>
+          <div className="card-body p-3 sm:p-4">
+            <p className="text-gray-600 text-xs sm:text-sm">High Risk %</p>
+            <p className="text-2xl sm:text-3xl font-bold text-red-600 mt-1">{chartData.riskMetrics.highRiskPercent}%</p>
           </div>
         </div>
       </div>
@@ -355,12 +355,12 @@ export default function Dashboard() {
       {/* Export Section */}
       <div className="card">
         <div className="card-header border-b">
-          <h2 className="text-lg font-bold">Export Reports</h2>
+          <h2 className="text-base sm:text-lg font-bold">Export Reports</h2>
         </div>
-        <div className="card-body">
-          <div className="flex gap-2 flex-wrap">
-            <button onClick={exportToPDF} className="btn-primary">Export as PDF</button>
-            <button onClick={exportToExcel} className="btn-secondary">Export as Excel</button>
+        <div className="card-body p-3 sm:p-4">
+          <div className="flex gap-2 flex-col sm:flex-row flex-wrap">
+            <button onClick={exportToPDF} className="btn-primary w-full sm:w-auto text-sm sm:text-base">Export as PDF</button>
+            <button onClick={exportToExcel} className="btn-secondary w-full sm:w-auto text-sm sm:text-base">Export as Excel</button>
           </div>
         </div>
       </div>

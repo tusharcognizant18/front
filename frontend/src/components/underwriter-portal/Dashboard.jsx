@@ -34,11 +34,12 @@ export default function UnderwriterDashboard() {
 
         const rulesResponse = await underwriterRulesAPI.getAll();
         const rulesData = rulesResponse.data || [];
-        if (rulesData.length > 0 && rulesData[0].rules) {
-          const rules = rulesData[0].rules.map(rule => ({
+        // Rules come directly as array of rule objects
+        if (rulesData.length > 0) {
+          const rules = rulesData.map(rule => ({
             score: `${rule.scoreMin}-${rule.scoreMax}`,
             decision: rule.decision,
-            label: rule.label,
+            label: rule.label || 'Rule',
             discount: rule.premium,
             rules: Array.isArray(rule.rules) ? rule.rules : [],
             color: getDecisionColor(rule.decision)
@@ -57,33 +58,33 @@ export default function UnderwriterDashboard() {
   const pendingApps = applications.filter(a => a.status === 'pending');
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl md:text-3xl font-bold">Underwriter Dashboard</h1>
+    <div className="space-y-3 md:space-y-6 px-2 sm:px-4 md:px-0 pb-4">
+      <h1 className="text-xl sm:text-2xl md:text-3xl font-bold">Underwriter Dashboard</h1>
 
       {/* Stats Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 md:gap-4">
         <div className="card">
-          <div className="card-body">
-            <p className="text-gray-600 text-sm mb-2">Pending Review</p>
-            <p className="text-3xl font-bold text-primary">{stats.pending}</p>
+          <div className="card-body p-3 sm:p-4">
+            <p className="text-gray-600 text-xs sm:text-sm mb-2">Pending Review</p>
+            <p className="text-2xl sm:text-3xl font-bold text-primary">{stats.pending}</p>
           </div>
         </div>
         <div className="card">
-          <div className="card-body">
-            <p className="text-gray-600 text-sm mb-2">Approved</p>
-            <p className="text-3xl font-bold text-green-600">{stats.approved}</p>
+          <div className="card-body p-3 sm:p-4">
+            <p className="text-gray-600 text-xs sm:text-sm mb-2">Approved</p>
+            <p className="text-2xl sm:text-3xl font-bold text-green-600">{stats.approved}</p>
           </div>
         </div>
         <div className="card">
-          <div className="card-body">
-            <p className="text-gray-600 text-sm mb-2">Rejected</p>
-            <p className="text-3xl font-bold text-red-600">{stats.rejected}</p>
+          <div className="card-body p-3 sm:p-4">
+            <p className="text-gray-600 text-xs sm:text-sm mb-2">Rejected</p>
+            <p className="text-2xl sm:text-3xl font-bold text-red-600">{stats.rejected}</p>
           </div>
         </div>
         <div className="card">
-          <div className="card-body">
-            <p className="text-gray-600 text-sm mb-2">High Risk</p>
-            <p className="text-3xl font-bold text-yellow-600">{stats.highRisk}</p>
+          <div className="card-body p-3 sm:p-4">
+            <p className="text-gray-600 text-xs sm:text-sm mb-2">High Risk</p>
+            <p className="text-2xl sm:text-3xl font-bold text-yellow-600">{stats.highRisk}</p>
           </div>
         </div>
       </div>
@@ -91,11 +92,11 @@ export default function UnderwriterDashboard() {
       {/* Pending Applications */}
       <div className="card">
         <div className="card-header">
-          <h2 className="text-xl font-bold">Pending Applications ({pendingApps.length})</h2>
+          <h2 className="text-base sm:text-lg md:text-xl font-bold">Pending Applications ({pendingApps.length})</h2>
         </div>
-        <div className="card-body">
+        <div className="card-body p-2 sm:p-4 overflow-x-auto">
           {loading ? (
-            <p className="text-center text-gray-600">Loading applications...</p>
+            <p className="text-center text-gray-600 text-sm sm:text-base">Loading applications...</p>
           ) : pendingApps.length === 0 ? (
             <p className="text-gray-600 text-center py-8">No pending applications.</p>
           ) : (
@@ -121,10 +122,10 @@ export default function UnderwriterDashboard() {
                         </span>
                       </td>
                       <td className="py-4 px-4">
-                        <span className={`inline-block px-3 py-1 rounded-full text-xs font-bold ${
-                          app.riskScore > 70 ? 'bg-red-100 text-red-700' :
-                          app.riskScore > 40 ? 'bg-yellow-100 text-yellow-700' :
-                          'bg-green-100 text-green-700'
+                        <span className={`risk-badge ${
+                          app.riskScore > 70 ? 'risk-badge-high' :
+                          app.riskScore > 40 ? 'risk-badge-medium' :
+                          'risk-badge-low'
                         }`}>
                           {app.riskScore}
                         </span>
@@ -149,15 +150,15 @@ export default function UnderwriterDashboard() {
         <div className="card-body">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {underwritingRules.map((rule, idx) => (
-              <div key={idx} className={`border border-gray-200 rounded-lg p-6 bg-white hover:shadow-lg transition-shadow ${
-                rule.label.includes('LOW') ? 'border-l-4 border-l-emerald-600' :
-                rule.label.includes('MODERATE') ? 'border-l-4 border-l-amber-600' :
-                'border-l-4 border-l-slate-700'
+              <div key={idx} className={`rule-card ${
+                rule.label?.includes('Low') ? 'rule-card-low' :
+                rule.label?.includes('Medium') ? 'rule-card-medium' :
+                'rule-card-high'
               }`}>
                 <div className="flex items-center justify-between mb-4">
                   <div className={`font-bold text-lg ${
-                    rule.label.includes('LOW') ? 'text-emerald-700' :
-                    rule.label.includes('MODERATE') ? 'text-amber-700' :
+                    rule.label?.includes('Low') ? 'text-emerald-700' :
+                    rule.label?.includes('Medium') ? 'text-amber-700' :
                     'text-slate-800'
                   }`}>{rule.label}</div>
                   <div className={`text-2xl font-bold ${

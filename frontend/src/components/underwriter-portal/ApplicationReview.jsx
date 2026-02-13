@@ -1,203 +1,23 @@
-import React, { useEffect, useState } from 'react';
-import { applicationAPI, policyAPI, premiumPaymentAPI, underwritingDecisionAPI, underwriterPreferencesAPI, underwriterRulesAPI } from '../../utils/api';
+import React, { useState } from 'react';
 import { formatDate, getStatusBadge } from '../../utils/helpers';
-import { applyUnderwritingRules, calculateAge, generatePolicy, createPremiumPayment, createUnderwritingDecision } from '../../utils/riskEngine';
-
-// Helper function to format insurance type consistently
-const formatInsuranceType = (type) => {
-  if (!type) return 'N/A';
-  const typeMap = {
-    'health': 'HEALTH',
-    'life': 'LIFE',
-    'motor': 'MOTOR'
-  };
-  return typeMap[type.toLowerCase()] || type.toUpperCase();
-};
-
-// Helper function to get insurance type badge color
-const getInsuranceTypeBadgeColor = (type) => {
-  const colorMap = {
-    'health': 'bg-green-100 text-green-700',
-    'life': 'bg-blue-100 text-blue-700',
-    'motor': 'bg-orange-100 text-orange-700'
-  };
-  return colorMap[type.toLowerCase()] || 'bg-gray-100 text-gray-700';
-};
+import { applyUnderwritingRules, calculateAge } from '../../utils/riskEngine';
+import { formatInsuranceType, getInsuranceTypeBadgeColor, calculateSuggestedPremium, isAutoApprovable } from '../../utils/applicationReviewHelpers';
+import { useApplicationReviewData } from '../../hooks/useApplicationReviewData';
+import { useApplicationReviewFilters } from '../../hooks/useApplicationReviewFilters';
+import { useApplicationReviewLogic } from '../../hooks/useApplicationReviewLogic';
 
 export default function ApplicationReview() {
-  const [applications, setApplications] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('pending');
   const [insuranceTypeFilter, setInsuranceTypeFilter] = useState('all');
-  const [reviewingId, setReviewingId] = useState(null);
-  const [savingId, setSavingId] = useState(null);
-  const [premiumAdjustments, setPremiumAdjustments] = useState({});
-  const [preferences, setPreferences] = useState({
-    autoApproveThreshold: 30
-  });
-  const [rules, setRules] = useState([]);
-
-  useEffect(() => {
-    const loadData = async () => {
-      try {
-        // Load preferences
-        const prefRes = await underwriterPreferencesAPI.getAll();
-        if (prefRes.data && prefRes.data.length > 0) {
-          setPreferences(prefRes.data[0]);
-        }
-
-        // Load rules
-        const rulesRes = await underwriterRulesAPI.getAll();
-        if (rulesRes.data && rulesRes.data.length > 0 && rulesRes.data[0].rules) {
-          setRules(rulesRes.data[0].rules);
-        }
-
-        // Load applications
-        const response = await applicationAPI.getAll();
-        const data = response.data || [];
-        setApplications(data);
-      } catch (err) {
-        console.error('Failed to load data:', err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    loadData();
-  }, []);
-
-  const filtered = applications.filter(app => {
-    if (filter === 'all') {
-    } else if (filter === 'highRisk') {
-      if (app.riskScore <= 70) return false;
-    } else {
-      if (app.status !== filter) return false;
-    }
-    
-    if (insuranceTypeFilter !== 'all') {
-      if ((app.insuranceType || app.productType) !== insuranceTypeFilter) return false;
-    }
-    
-    return true;
-  });
-
-  const getStatusCount = (status) => {
-    if (status === 'all') return applications.filter(a => insuranceTypeFilter === 'all' || (a.insuranceType || a.productType) === insuranceTypeFilter).length;
-    if (status === 'highRisk') return applications.filter(a => a.riskScore > 70 && (insuranceTypeFilter === 'all' || (a.insuranceType || a.productType) === insuranceTypeFilter)).length;
-    return applications.filter(a => a.status === status && (insuranceTypeFilter === 'all' || (a.insuranceType || a.productType) === insuranceTypeFilter)).length;
-  };
-
-  const getInsuranceTypeCount = (type) => {
-    if (type === 'all') return applications.filter(a => filter === 'all' || filter === 'highRisk' ? a.riskScore > 70 : a.status === filter).length;
-    let typeApps = applications.filter(a => (a.insuranceType || a.productType) === type);
-    if (filter === 'all') return typeApps.length;
-    if (filter === 'highRisk') return typeApps.filter(a => a.riskScore > 70).length;
-    return typeApps.filter(a => a.status === filter).length;
-  };
-
-  const getApplicableRule = (riskScore) => {
-    if (rules.length === 0) return null;
-    return rules.find(rule => riskScore >= rule.scoreMin && riskScore <= rule.scoreMax);
-  };
-
-  const calculateSuggestedPremium = (riskScore) => {
-    const basePremium = 1500;
-    const rule = getApplicableRule(riskScore);
-    
-    if (!rule) {
-      if (riskScore > 70) return Math.round(basePremium * 1.5);
-      if (riskScore > 40) return basePremium;
-      return Math.round(basePremium * 0.9);
-    }
-
-    const premiumStr = rule.premium;
-    const match = premiumStr.match(/([+-]?\d+(?:\.\d+)?)/);
-    if (match && premiumStr.includes('%')) {
-      const percentage = parseInt(match[1]) / 100;
-      return Math.round(basePremium * (1 + percentage));
-    }
-    return basePremium;
-  };
-
-  const isAutoApprovable = (app) => {
-    const rule = getApplicableRule(app.riskScore);
-    return rule && rule.decision === 'APPROVED' && app.riskScore <= preferences.autoApproveThreshold;
-  };
-
-
-  const handleApprove = async (app) => {
-    setSavingId(app.id);
-    try {
-      const decision = createUnderwritingDecision({ 
-        id: `RA-${app.id}`, 
-        result: 'APPROVED',
-        riskScore: app.riskScore,
-        reason: 'Application approved by underwriter',
-        exclusions: []
-      }, app.customerId);
-
-      await underwritingDecisionAPI.create(decision);
-
-      const finalPremium = premiumAdjustments[app.id] || app.premium || 1500;
-
-      const premiumBreakdown = {
-        basePremium: 1500,
-        riskFactor: app.riskScore > 70 ? 1.5 : app.riskScore > 40 ? 1.0 : 0.8,
-        coverageMultiplier: 1.0,
-        finalPremium: finalPremium
-      };
-
-      const policy = generatePolicy(app, {
-        riskScore: app.riskScore,
-        coverageLimits: { maxCoverage: 500000 },
-        exclusions: []
-      }, premiumBreakdown);
-
-      await policyAPI.create(policy);
-
-      const payment = createPremiumPayment(policy);
-      await premiumPaymentAPI.create(payment);
-
-      await applicationAPI.updateStatus(app.id, 'approved');
-      setApplications(prev => prev.map(a => a.id === app.id ? { ...a, status: 'approved' } : a));
-      setReviewingId(null);
-      setPremiumAdjustments(prev => {
-        const updated = { ...prev };
-        delete updated[app.id];
-        return updated;
-      });
-      alert('✓ Application approved! Policy generated with confirmed premium.');
-    } catch (err) {
-      console.error('Error approving application:', err);
-      alert('Error approving application');
-    } finally {
-      setSavingId(null);
-    }
-  };
-
-  const handleReject = async (app) => {
-    setSavingId(app.id);
-    try {
-      const decision = createUnderwritingDecision({ 
-        id: `RA-${app.id}`, 
-        result: 'DECLINED',
-        riskScore: app.riskScore,
-        reason: 'Application declined by underwriter',
-        exclusions: []
-      }, app.customerId);
-
-      await underwritingDecisionAPI.create(decision);
-
-      await applicationAPI.updateStatus(app.id, 'rejected');
-      setApplications(prev => prev.map(a => a.id === app.id ? { ...a, status: 'rejected' } : a));
-      setReviewingId(null);
-      alert('Application rejected!');
-    } catch (err) {
-      console.error('Error rejecting application:', err);
-      alert('Error rejecting application');
-    } finally {
-      setSavingId(null);
-    }
-  };
+  
+  // Load data using custom hook
+  const { applications, setApplications, loading, preferences, rules } = useApplicationReviewData();
+  
+  // Handle filters using custom hook
+  const { filtered, getStatusCount, getInsuranceTypeCount } = useApplicationReviewFilters(applications, filter, insuranceTypeFilter);
+  
+  // Handle review/decision logic using custom hook
+  const { reviewingId, setReviewingId, savingId, premiumAdjustments, setPremiumAdjustments, handleApprove, handleReject } = useApplicationReviewLogic(setApplications);
 
   return (
     <div className="space-y-6">
@@ -211,16 +31,10 @@ export default function ApplicationReview() {
               <button
                 key={f}
                 onClick={() => setFilter(f)}
-                className={`px-4 py-2 rounded-lg font-medium transition-all border ${
-                  f === filter 
-                    ? 'bg-blue-600 text-white border-blue-600 shadow-sm' 
-                    : 'bg-white text-gray-700 border-gray-300 hover:border-blue-400 hover:text-blue-600'
-                }`}
+                className={`filter-btn ${f === filter ? 'filter-btn-active' : ''}`}
               >
                 {f === 'all' ? 'All' : f === 'highRisk' ? 'High Risk' : f.charAt(0).toUpperCase() + f.slice(1)}
-                <span className={`ml-2 inline-block text-xs px-2 py-0.5 rounded-full font-semibold ${
-                  f === filter ? 'bg-blue-700 text-white' : 'bg-gray-200 text-gray-700'
-                }`}>
+                <span className={`filter-badge ${f === filter ? 'filter-badge-active' : 'filter-badge-inactive'}`}>
                   {getStatusCount(f)}
                 </span>
               </button>
@@ -235,18 +49,10 @@ export default function ApplicationReview() {
               <button
                 key={type}
                 onClick={() => setInsuranceTypeFilter(type)}
-                className={`px-4 py-2 rounded-lg font-medium transition-all border ${
-                  type === insuranceTypeFilter 
-                    ? 'bg-blue-600 text-white border-blue-600 shadow-sm' 
-                    : 'bg-white text-gray-700 border-gray-300 hover:border-blue-400 hover:text-blue-600'
-                }`}
+                className={`filter-btn ${type === insuranceTypeFilter ? 'filter-btn-active' : ''}`}
               >
                 {type === 'all' ? 'All Types' : type.charAt(0).toUpperCase() + type.slice(1)}
-                <span className={`ml-2 inline-block text-xs px-2 py-0.5 rounded-full font-semibold ${
-                  type === insuranceTypeFilter 
-                    ? 'bg-blue-700 text-white' 
-                    : 'bg-gray-200 text-gray-700'
-                }`}>
+                <span className={`filter-badge ${type === insuranceTypeFilter ? 'filter-badge-active' : 'filter-badge-inactive'}`}>
                   {getInsuranceTypeCount(type)}
                 </span>
               </button>
@@ -533,7 +339,7 @@ export default function ApplicationReview() {
                           </div>
                           <div>
                             <p className="text-xs text-gray-600 font-semibold mb-1">SUGGESTED PREMIUM</p>
-                            <p className="text-2xl font-bold text-emerald-600">₹{calculateSuggestedPremium(app.riskScore)}</p>
+                            <p className="text-2xl font-bold text-emerald-600">₹{calculateSuggestedPremium(app.riskScore, rules)}</p>
                           </div>
                         </div>
                       </div>
@@ -547,7 +353,7 @@ export default function ApplicationReview() {
                             type="number"
                             min="500"
                             max="10000"
-                            value={premiumAdjustments[app.id] || calculateSuggestedPremium(app.riskScore)}
+                            value={premiumAdjustments[app.id] || calculateSuggestedPremium(app.riskScore, rules)}
                             onChange={(e) => setPremiumAdjustments(prev => ({
                               ...prev,
                               [app.id]: parseInt(e.target.value) || 0
@@ -558,7 +364,7 @@ export default function ApplicationReview() {
                           <button
                             onClick={() => setPremiumAdjustments(prev => ({
                               ...prev,
-                              [app.id]: calculateSuggestedPremium(app.riskScore)
+                              [app.id]: calculateSuggestedPremium(app.riskScore, rules)
                             }))}
                             className="px-4 py-2 bg-blue-100 text-blue-700 rounded-lg font-semibold hover:bg-blue-200"
                           >
@@ -579,7 +385,7 @@ export default function ApplicationReview() {
                           disabled={savingId === app.id || !premiumAdjustments[app.id]}
                           className="btn-success disabled:opacity-50"
                         >
-                          {savingId === app.id ? 'Processing...' : `Approve & Generate Policy (₹${premiumAdjustments[app.id] || calculateSuggestedPremium(app.riskScore)})`}
+                          {savingId === app.id ? 'Processing...' : `Approve & Generate Policy (₹${premiumAdjustments[app.id] || calculateSuggestedPremium(app.riskScore, rules)})`}
                         </button>
                         <button
                           onClick={() => handleReject(app)}

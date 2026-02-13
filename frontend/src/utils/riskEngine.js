@@ -124,7 +124,6 @@ const calculateMotorRiskScore = (applicationData, customerData) => {
     licenseType,
     vehicleAge,
     vehicleCC,
-    vehicleIDV,
     vehicleLocation,
     claimFrequency,
     drivingHistory

@@ -1,24 +1,10 @@
-import React from 'react';
-
-const COVERAGE_DETAILS = {
-  health: {
-    basic: { name: 'Basic Health Coverage', features: ['Hospital admission cover', 'Basic medical tests', 'Emergency care', 'Max limit: 2,00,000'], premium: 'Starting from 1,500/month' },
-    standard: { name: 'Standard Health Coverage', features: ['Hospital + Cashless facilities', 'Preventive care', 'Maternity coverage', 'Max limit: 5,00,000'], premium: 'Starting from 3,500/month' },
-    premium: { name: 'Premium Health Coverage', features: ['Full hospital care', 'International treatment', 'Pre & post hospitalization', 'Max limit: 10,00,000'], premium: 'Starting from 7,500/month' }
-  },
-  life: {
-    basic: { name: 'Basic Life Cover', features: ['Death benefit coverage', 'Accidental death benefit', 'Term: 10 years', 'Min coverage: 5,00,000'], premium: 'Starting from 1,200/month' },
-    standard: { name: 'Standard Life Cover', features: ['Death + Disability cover', 'Critical illness benefit', 'Term: 20 years', 'Min coverage: 15,00,000'], premium: 'Starting from 3,000/month' },
-    premium: { name: 'Premium Life Cover', features: ['Comprehensive life protection', 'Bonus accumulation', 'Flexible term options', 'Min coverage: 25,00,000'], premium: 'Starting from 6,500/month' }
-  },
-  motor: {
-    basic: { name: 'Third Party Liability', features: ['Legal liability cover', 'No own damage cover', 'Mandatory by law', 'Max claim: As per regulations'], premium: 'Starting from 800/month' },
-    standard: { name: 'Comprehensive Coverage', features: ['Third party + Own damage', 'Theft protection', 'Natural calamities', 'Deductible: 500-1000'], premium: 'Starting from 2,000/month' },
-    premium: { name: 'Premium Coverage', features: ['Full coverage', 'Personal accident cover', 'Road side assistance', 'Zero depreciation'], premium: 'Starting from 4,000/month' }
-  }
-};
+import React, { useState, useEffect } from 'react';
+import { productAPI } from '../../../utils/api';
 
 export default function InsuranceSelectionStep({ formData, setFormData, errors }) {
+  const [coverageDetails, setCoverageDetails] = useState({});
+  const [loading, setLoading] = useState(true);
+
   const insuranceTypes = [
     { id: 'health', label: 'Health Insurance' },
     { id: 'life', label: 'Life Insurance' },
@@ -30,6 +16,52 @@ export default function InsuranceSelectionStep({ formData, setFormData, errors }
     life: ['basic', 'standard', 'premium'],
     motor: ['basic', 'standard', 'premium']
   };
+
+  // Load products from database and create coverage details
+  useEffect(() => {
+    const loadProducts = async () => {
+      try {
+        setLoading(true);
+        const response = await productAPI.getAll();
+        const products = Array.isArray(response.data) ? response.data : (Array.isArray(response) ? response : []);
+        
+        // Map products to coverage details structure
+        const details = {};
+        
+        products.forEach((product) => {
+          const type = product.type || 'health';
+          if (!details[type]) {
+            details[type] = {};
+          }
+          
+          // Use the coverage field from product (basic, standard, premium)
+          const level = product.coverage || 'basic';
+          
+          details[type][level] = {
+            name: product.name,
+            features: [
+              product.description || 'Standard coverage',
+              `Min Coverage: ₹${product.minCoverage}`,
+              `Max Coverage: ₹${product.maxCoverage}`
+            ],
+            premium: `Starting from ₹${product.basePrice}/month`
+          };
+        });
+        
+        setCoverageDetails(details);
+      } catch (err) {
+        console.error('Failed to load products:', err);
+        // Fallback to empty
+        setCoverageDetails({});
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadProducts();
+    const interval = setInterval(loadProducts, 5000);
+    return () => clearInterval(interval);
+  }, []);
 
   const handleInsuranceType = (type) => {
     setFormData(prev => ({
@@ -48,75 +80,78 @@ export default function InsuranceSelectionStep({ formData, setFormData, errors }
 
   return (
     <div className="space-y-6">
-      <h2 className="text-2xl font-bold text-gray-800">Insurance Selection & Coverage Options</h2>
+      <div>
+        <h3 className="text-lg font-bold text-slate-900">Select Your Insurance Type & Coverage</h3>
+        <p className="text-sm text-slate-600 mt-1">Choose the right insurance plan for your needs</p>
+      </div>
 
       {/* Insurance Type Selection */}
       <div>
-        <label className="block font-semibold text-gray-700 mb-4">Select Insurance Type *</label>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <label className="block text-sm font-semibold text-slate-900 mb-3">Select Insurance Type *</label>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           {insuranceTypes.map(type => (
             <div
               key={type.id}
               onClick={() => handleInsuranceType(type.id)}
-              className={`p-6 rounded-lg border-2 cursor-pointer transition ${
+              className={`p-4 rounded-lg border-2 cursor-pointer transition-all duration-200 ${
                 formData.insuranceType === type.id
-                  ? 'border-blue-600 bg-blue-50'
-                  : 'border-gray-200 hover:border-blue-300'
+                  ? 'border-indigo-600 bg-indigo-50 shadow-md'
+                  : 'border-slate-200 hover:border-indigo-300 bg-white'
               }`}
             >
-              <p className="font-semibold text-gray-800">{type.label}</p>
+              <p className="font-semibold text-slate-900">{type.label}</p>
             </div>
           ))}
         </div>
-        {errors.insuranceType && <p className="text-red-500 text-sm mt-2">{errors.insuranceType}</p>}
+        {errors.insuranceType && <p className="text-red-600 text-xs mt-2 font-medium">{errors.insuranceType}</p>}
       </div>
 
       {/* Coverage Level Selection */}
       {formData.insuranceType && (
         <div>
-          <label className="block font-semibold text-gray-700 mb-4">Select Coverage Level *</label>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <label className="block text-sm font-semibold text-slate-900 mb-3">Select Coverage Level *</label>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             {coverageLevels[formData.insuranceType]?.map(level => (
               <div
                 key={level}
                 onClick={() => handleCoverage(level)}
-                className={`p-6 rounded-lg border-2 cursor-pointer transition ${
+                className={`p-4 rounded-lg border-2 cursor-pointer transition-all duration-200 ${
                   formData.coverage === level
-                    ? 'border-green-600 bg-green-50'
-                    : 'border-gray-200 hover:border-green-300'
+                    ? 'border-emerald-600 bg-emerald-50 shadow-md'
+                    : 'border-slate-200 hover:border-emerald-300 bg-white'
                 }`}
               >
-                <p className="font-semibold text-gray-800 capitalize">{level}</p>
+                <p className="font-semibold text-slate-900 capitalize">{level}</p>
               </div>
             ))}
           </div>
-          {errors.coverage && <p className="text-red-500 text-sm mt-2">{errors.coverage}</p>}
+          {errors.coverage && <p className="text-red-600 text-xs mt-2 font-medium">{errors.coverage}</p>}
         </div>
       )}
 
       {/* Coverage Details Card */}
-      {formData.insuranceType && formData.coverage && COVERAGE_DETAILS[formData.insuranceType]?.[formData.coverage] && (
-        <div className="border-l-4 border-blue-500 bg-blue-50 p-6 rounded-lg">
-          <h3 className="text-lg font-bold text-gray-800 mb-3">
-            {COVERAGE_DETAILS[formData.insuranceType][formData.coverage].name}
+      {formData.insuranceType && formData.coverage && coverageDetails[formData.insuranceType]?.[formData.coverage] && (
+        <div className="border-l-4 border-indigo-600 bg-indigo-50 p-5 rounded-lg border border-indigo-200">
+          <h3 className="text-lg font-bold text-slate-900 mb-4">
+            {coverageDetails[formData.insuranceType][formData.coverage].name}
           </h3>
           
           <div className="space-y-4">
             <div>
-              <h4 className="font-semibold text-gray-700 mb-2">Key Features:</h4>
+              <h4 className="font-semibold text-slate-900 mb-3">Key Features:</h4>
               <ul className="space-y-2">
-                {COVERAGE_DETAILS[formData.insuranceType][formData.coverage].features.map((feature, idx) => (
-                  <li key={idx} className="flex items-start gap-2 text-gray-700">
-                    <span className="text-blue-600 font-bold mt-0.5">+</span>
-                    <span>{feature}</span>
+                {coverageDetails[formData.insuranceType][formData.coverage].features.map((feature, idx) => (
+                  <li key={idx} className="flex items-start gap-2 text-slate-700">
+                    <span className="text-indigo-600 font-bold mt-0.5 flex-shrink-0">✓</span>
+                    <span className="text-sm">{feature}</span>
                   </li>
                 ))}
               </ul>
             </div>
 
-            <div className="pt-4 border-t border-blue-200">
-              <p className="text-sm font-semibold text-gray-700">
-                {COVERAGE_DETAILS[formData.insuranceType][formData.coverage].premium}
+            <div className="pt-4 border-t border-indigo-200">
+              <p className="text-sm font-semibold text-indigo-700">
+                {coverageDetails[formData.insuranceType][formData.coverage].premium}
               </p>
             </div>
           </div>
@@ -125,37 +160,37 @@ export default function InsuranceSelectionStep({ formData, setFormData, errors }
 
       {/* Sum Assured */}
       <div>
-        <label className="block text-sm font-semibold text-gray-700 mb-2">Sum Assured (₹) *</label>
+        <label className="block text-sm font-semibold text-slate-900 mb-2">Sum Assured (₹) *</label>
         <input
           type="number"
           value={formData.sumAssured}
           onChange={(e) => {
             setFormData(prev => ({ ...prev, sumAssured: e.target.value }));
           }}
-          className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-            errors.sumAssured ? 'border-red-500' : 'border-gray-300'
+          className={`w-full px-4 py-2.5 rounded-lg border text-sm transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 ${
+            errors.sumAssured ? 'border-red-300 bg-red-50' : 'border-slate-200 bg-white hover:border-slate-300'
           }`}
           placeholder="Amount of coverage needed"
         />
-        {errors.sumAssured && <p className="text-red-500 text-xs mt-1">{errors.sumAssured}</p>}
+        {errors.sumAssured && <p className="text-red-600 text-xs mt-2 font-medium">{errors.sumAssured}</p>}
       </div>
 
       {/* Motor Vehicle Details */}
       {formData.insuranceType === 'motor' && (
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2">Vehicle Details *</label>
+          <label className="block text-sm font-semibold text-slate-900 mb-2">Vehicle Details *</label>
           <input
             type="text"
             value={formData.vehicleDetails}
             onChange={(e) => {
               setFormData(prev => ({ ...prev, vehicleDetails: e.target.value }));
             }}
-            className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-              errors.vehicleDetails ? 'border-red-500' : 'border-gray-300'
+            className={`w-full px-4 py-2.5 rounded-lg border text-sm transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 ${
+              errors.vehicleDetails ? 'border-red-300 bg-red-50' : 'border-slate-200 bg-white hover:border-slate-300'
             }`}
             placeholder="Make, Model, Year"
           />
-          {errors.vehicleDetails && <p className="text-red-500 text-xs mt-1">{errors.vehicleDetails}</p>}
+          {errors.vehicleDetails && <p className="text-red-600 text-xs mt-2 font-medium">{errors.vehicleDetails}</p>}
         </div>
       )}
     </div>

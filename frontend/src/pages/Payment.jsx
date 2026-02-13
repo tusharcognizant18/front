@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { policyAPI } from '../utils/api';
+import { premiumPaymentAPI } from '../utils/api';
 
 export default function Payment() {
   const navigate = useNavigate();
@@ -90,12 +90,28 @@ export default function Payment() {
     if (processing) return;
     setProcessing(true);
     try {
-      const updated = { ...policy, status: 'paid', paidDate: new Date().toISOString(), paymentMethod: method };
-      await policyAPI.update(policy.id, updated);
+      // Get the premium payment record - this is what we actually pay
+      const premiumPayment = location.state?.premiumPayment;
+      
+      if (!premiumPayment?.id) {
+        throw new Error('No premium payment record found');
+      }
+      
+      console.log('Paying premium payment:', premiumPayment.id);
+      
+      // Update ONLY the premium payment status to PAID
+      await premiumPaymentAPI.update(premiumPayment.id, {
+        ...premiumPayment,
+        status: 'PAID',
+        paymentDate: new Date().toISOString(),
+        paymentMethod: method
+      });
+      
       setError('');
       navigate('/customer/policies', { state: { paymentSuccess: true } });
     } catch (err) {
-      setError('Payment failed: ' + err.message);
+      console.error('Payment error:', err);
+      setError('Payment failed: ' + (err.response?.status || err.message));
       setProcessing(false);
     }
   };
@@ -112,10 +128,32 @@ export default function Payment() {
         {/* Content */}
         <div className="p-5">
           {/* Amount */}
-          <div className="bg-blue-50 p-3 rounded mb-5 border border-blue-200">
-            <p className="text-xs text-gray-600">Amount to Pay</p>
-            <p className="text-2xl font-bold text-blue-600">₹{policy.premium}</p>
-          </div>
+          {(() => {
+            const premiumPayment = location.state?.premiumPayment;
+            const finalAmount = premiumPayment?.finalAmount || Math.round(policy.premium * 1.18);
+            const basePremium = premiumPayment?.basePremium || Math.round(policy.premium / 1.18);
+            const taxAmount = premiumPayment?.taxAmount || Math.round(policy.premium * 0.18);
+            
+            return (
+              <div className="bg-blue-50 p-3 rounded mb-5 border border-blue-200">
+                {premiumPayment ? (
+                  <>
+                    <p className="text-xs text-gray-600">Base Premium</p>
+                    <p className="text-sm font-semibold text-gray-700">₹{basePremium.toLocaleString()}</p>
+                    <p className="text-xs text-gray-600 mt-1">Tax (18%)</p>
+                    <p className="text-sm font-semibold text-gray-700">₹{taxAmount.toLocaleString()}</p>
+                    <p className="text-xs text-gray-600 mt-2 font-bold">Amount to Pay</p>
+                    <p className="text-2xl font-bold text-blue-600">₹{finalAmount.toLocaleString()}</p>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-xs text-gray-600">Amount to Pay</p>
+                    <p className="text-2xl font-bold text-blue-600">₹{finalAmount.toLocaleString()}</p>
+                  </>
+                )}
+              </div>
+            );
+          })()}
 
           {/* Error */}
           {error && <div className="mb-4 p-3 bg-red-50 border-l-4 border-red-500 text-red-700 text-sm rounded">{error}</div>}

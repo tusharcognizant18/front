@@ -41,10 +41,9 @@ export default function UnderwriterSettings() {
         // Load rules
         const rulesResponse = await underwriterRulesAPI.getAll();
         const rulesData = rulesResponse.data || [];
+        // Rules come directly as array of rule objects
         if (rulesData.length > 0) {
-          const rulesRecord = rulesData[0];
-          setRulesId(rulesRecord.id);
-          setRules(rulesRecord.rules || []);
+          setRules(rulesData);
         }
       } catch (err) {
         console.error('Failed to load data:', err);
@@ -100,23 +99,10 @@ export default function UnderwriterSettings() {
 
   const handleSaveRules = async () => {
     try {
-      const dataToSave = {
-        underwriterId: "1",
-        rules: rules,
-        updatedAt: new Date().toISOString().split('T')[0]
-      };
-
-      if (rulesId) {
-        // Update existing rules
-        await underwriterRulesAPI.update(rulesId, dataToSave);
-      } else {
-        // Create new rules
-        const newData = {
-          ...dataToSave,
-          createdAt: new Date().toISOString().split('T')[0]
-        };
-        const response = await underwriterRulesAPI.create(newData);
-        setRulesId(response.data.id);
+      // When editing a rule, update just that rule
+      const editedRule = rules.find(r => r.id === editingRuleId);
+      if (editedRule) {
+        await underwriterRulesAPI.update(editingRuleId, editedRule);
       }
       
       setEditingRuleId(null);
@@ -133,16 +119,16 @@ export default function UnderwriterSettings() {
       <h1 className="text-2xl md:text-3xl font-bold">Settings</h1>
 
       {/* Tab Navigation */}
-      <div className="flex gap-4 border-b overflow-x-auto">
+      <div className="tab-nav">
         <button
           onClick={() => setActiveTab('preferences')}
-          className={`pb-3 px-2 whitespace-nowrap ${activeTab === 'preferences' ? 'border-b-2 border-primary text-primary font-bold' : 'text-gray-600'}`}
+          className={`tab-btn ${activeTab === 'preferences' ? 'tab-btn-active' : ''}`}
         >
           Preferences
         </button>
         <button
           onClick={() => setActiveTab('rules')}
-          className={`pb-3 px-2 whitespace-nowrap ${activeTab === 'rules' ? 'border-b-2 border-primary text-primary font-bold' : 'text-gray-600'}`}
+          className={`tab-btn ${activeTab === 'rules' ? 'tab-btn-active' : ''}`}
         >
           Decision Rules
         </button>

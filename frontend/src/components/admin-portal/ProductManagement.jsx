@@ -14,6 +14,8 @@ export default function ProductManagement() {
   const [formData, setFormData] = useState({
     name: '',
     description: '',
+    type: 'health',
+    coverage: 'basic',
     basePrice: '',
     minCoverage: '',
     maxCoverage: ''
@@ -96,19 +98,33 @@ export default function ProductManagement() {
     }
  
     try {
+      // Convert string values to numbers for numeric fields
+      const numericFormData = {
+        ...formData,
+        basePrice: parseFloat(formData.basePrice) || 0,
+        minCoverage: parseFloat(formData.minCoverage) || 0,
+        maxCoverage: parseFloat(formData.maxCoverage) || 0
+      };
+
       if (editingId) {
-        await productAPI.update(editingId, formData);
-        setProducts(prev => prev.map(p => p.id === editingId ? { ...p, ...formData } : p));
+        await productAPI.update(editingId, numericFormData);
+        setProducts(prev => prev.map(p => p.id === editingId ? { ...p, ...numericFormData } : p));
         alert('Product updated successfully!');
       } else {
-        const response = await productAPI.create(formData);
+        const response = await productAPI.create(numericFormData);
         const newProduct = response.data || response;
-        setProducts(prev => [...prev, { ...formData, id: newProduct.id, ...newProduct }]);
+        const productWithId = { 
+          ...numericFormData, 
+          id: newProduct.id || newProduct.id || Date.now(),
+          createdAt: new Date().toISOString()
+        };
+        setProducts(prev => [...prev, productWithId]);
         alert('Product created successfully!');
       }
       resetForm();
     } catch (err) {
-      alert('Error saving product');
+      console.error('Error saving product:', err);
+      alert('Error saving product: ' + (err.response?.data?.message || err.message));
     }
   };
  
@@ -131,26 +147,30 @@ export default function ProductManagement() {
         await productAPI.delete(productId);
         setProducts(prev => prev.filter(p => p.id !== productId));
         alert('Product deleted successfully!');
+        // Reload products to ensure consistency with backend
+        const response = await productAPI.getAll();
+        setProducts(response.data || []);
       } catch (err) {
-        alert('Error deleting product');
+        console.error('Error deleting product:', err);
+        alert('Error deleting product: ' + (err.response?.data?.message || err.message));
       }
     }
   };
  
   const resetForm = () => {
-    setFormData({ name: '', description: '', basePrice: '', minCoverage: '', maxCoverage: '' });
+    setFormData({ name: '', description: '', type: 'health', coverage: 'basic', basePrice: '', minCoverage: '', maxCoverage: '' });
     setEditingId(null);
     setErrors({});
     setShowForm(false);
   };
  
   return (
-    <div className="space-y-6">
-      <div className="flex justify-between items-center flex-wrap gap-4">
-        <h1 className="text-2xl md:text-3xl font-bold">Product Management</h1>
+    <div className="space-y-4 md:space-y-6 px-2 sm:px-4 md:px-0">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-4">
+        <h1 className="text-xl sm:text-2xl md:text-3xl font-bold">Product Management</h1>
         <button
           onClick={() => setShowForm(!showForm)}
-          className="btn-primary"
+          className="btn-primary w-full sm:w-auto"
         >
           {showForm ? 'Cancel' : '+ New Product'}
         </button>
@@ -158,84 +178,114 @@ export default function ProductManagement() {
  
       {/* Product Form */}
       {showForm && (
-        <div className="card">
+        <div className="card overflow-x-hidden">
           <div className="card-header">
-            <h2 className="text-xl font-bold">{editingId ? 'Edit Product' : 'Add New Product'}</h2>
+            <h2 className="text-lg sm:text-xl font-bold">{editingId ? 'Edit Product' : 'Add New Product'}</h2>
           </div>
           <div className="card-body">
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} className="space-y-3 sm:space-y-4">
               <div className="form-group">
-                <label>Product Name</label>
+                <label className="text-sm sm:text-base">Product Name</label>
                 <input
                   type="text"
                   name="name"
                   value={formData.name}
                   onChange={handleChange}
+                  className="text-sm sm:text-base"
                   required
                 />
               </div>
               <div className="form-group">
-                <label>Description</label>
+                <label className="text-sm sm:text-base">Description</label>
                 <textarea
                   name="description"
                   value={formData.description}
                   onChange={handleChange}
                   rows="3"
+                  className="text-sm sm:text-base"
                 />
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                 <div className="form-group">
-                  <label>Base Price</label>
+                  <label className="text-sm sm:text-base">Insurance Type</label>
+                  <select
+                    name="type"
+                    value={formData.type}
+                    onChange={handleChange}
+                    required
+                    className="w-full px-3 sm:px-4 py-2 text-sm sm:text-base border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="health">Health Insurance</option>
+                    <option value="life">Life Insurance</option>
+                    <option value="motor">Motor Insurance</option>
+                  </select>
+                </div>
+                <div className="form-group">
+                  <label className="text-sm sm:text-base">Coverage Level</label>
+                  <select
+                    name="coverage"
+                    value={formData.coverage}
+                    onChange={handleChange}
+                    required
+                    className="w-full px-3 sm:px-4 py-2 text-sm sm:text-base border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="basic">Basic</option>
+                    <option value="standard">Standard</option>
+                    <option value="premium">Premium</option>
+                  </select>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+                <div className="form-group">
+                  <label className="text-sm sm:text-base">Base Price</label>
                   <input
                     type="text" 
                     name="basePrice"
                     value={formData.basePrice}
                     onChange={handleChange}
+                    className="text-sm sm:text-base"
                     required
                   />
                 </div>
                 
                 <div className="form-group">
-                  <label>Min Coverage</label>
+                  <label className="text-sm sm:text-base">Min Coverage</label>
                   <input
                     type="text"
                     name="minCoverage"
                     value={formData.minCoverage}
                     onChange={handleChange}
-                    className={errors.minCoverage ? "border-red-500" : ""}
+                    className={`text-sm sm:text-base ${errors.minCoverage ? "border-red-500" : ""}`}
                   />
-                  {/* Error Message for Min Coverage */}
                   {errors.minCoverage && (
                     <p className="text-red-500 text-xs mt-1">{errors.minCoverage}</p>
                   )}
                 </div>
- 
+
                 <div className="form-group">
-                  <label>Max Coverage</label>
+                  <label className="text-sm sm:text-base">Max Coverage</label>
                   <input
                     type="text"
                     name="maxCoverage"
                     value={formData.maxCoverage}
                     onChange={handleChange}
-                    className={errors.maxCoverage ? "border-red-500" : ""}
+                    className={`text-sm sm:text-base ${errors.maxCoverage ? "border-red-500" : ""}`}
                   />
-                   {/* Error Message for Max Coverage */}
-                   {errors.maxCoverage && (
+                  {errors.maxCoverage && (
                     <p className="text-red-500 text-xs mt-1">{errors.maxCoverage}</p>
                   )}
                 </div>
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-col sm:flex-row gap-2 pt-2">
                 <button 
                   type="submit" 
-                  className="btn-success"
-                  // Disable button if there are errors
+                  className="btn-success w-full sm:w-auto"
                   disabled={Object.keys(errors).length > 0} 
                   style={{ opacity: Object.keys(errors).length > 0 ? 0.5 : 1 }}
                 >
                   {editingId ? 'Update Product' : 'Create Product'}
                 </button>
-                <button type="button" onClick={resetForm} className="btn-secondary">
+                <button type="button" onClick={resetForm} className="btn-secondary w-full sm:w-auto">
                   Reset
                 </button>
               </div>
@@ -244,55 +294,99 @@ export default function ProductManagement() {
         </div>
       )}
  
-      {/* Products Table */}
-      <div className="card">
+      {/* Products Display */}
+      <div className="card overflow-x-hidden">
         <div className="card-header">
-          <h2 className="text-xl font-bold">Products ({products.length})</h2>
+          <h2 className="text-lg sm:text-xl font-bold">Products ({products.length})</h2>
         </div>
-        <div className="card-body">
+        <div className="card-body p-2 sm:p-4 md:p-6">
           {loading ? (
-            <p className="text-center text-gray-600">Loading products...</p>
+            <p className="text-center text-gray-600 text-sm sm:text-base">Loading products...</p>
           ) : products.length === 0 ? (
-            <p className="text-gray-600">No products yet.</p>
+            <p className="text-gray-600 text-sm sm:text-base">No products yet.</p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b">
-                    <th className="text-left py-2">Name</th>
-                    <th className="text-left py-2 hidden sm:table-cell">Description</th>
-                    <th className="text-left py-2">Base Price</th>
-                    <th className="text-left py-2 hidden md:table-cell">Min Coverage</th>
-                    <th className="text-left py-2">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {products.map(product => (
-                    <tr key={product.id} className="border-b hover:bg-gray-50">
-                      <td className="py-3 font-semibold">{product.name}</td>
-                      <td className="py-3 hidden sm:table-cell text-sm text-gray-600">
-                        {product.description?.substring(0, 40)}...
-                      </td>
-                      <td className="py-3 font-bold text-primary">₹{product.basePrice}</td>
-                      <td className="py-3 hidden md:table-cell text-sm">₹{product.minCoverage}</td>
-                      <td className="py-3 flex gap-2">
+            <div className="w-full">
+              {/* Mobile Card View */}
+              <div className="sm:hidden space-y-3">
+                {products.map(product => (
+                  <div key={product.id} className="bg-white border border-gray-200 rounded-lg p-3 space-y-2">
+                    <div className="flex justify-between items-start gap-2">
+                      <div className="flex-1 min-w-0">
+                        <h3 className="font-semibold text-sm truncate">{product.name}</h3>
+                        <p className="text-xs text-gray-600 line-clamp-2">{product.description}</p>
+                      </div>
+                      <span className="text-sm font-bold text-blue-600 whitespace-nowrap">₹{product.basePrice}</span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 text-xs pt-2 border-t">
+                      <div>
+                        <p className="text-gray-600">Min</p>
+                        <p className="font-semibold">₹{product.minCoverage}</p>
+                      </div>
+                      <div>
+                        <p className="text-gray-600">Max</p>
+                        <p className="font-semibold">₹{product.maxCoverage}</p>
+                      </div>
+                      <div className="flex flex-col gap-1">
                         <button
                           onClick={() => handleEdit(product)}
-                          className="btn-secondary text-sm"
+                          className="btn-secondary text-xs py-1"
                         >
                           Edit
                         </button>
                         <button
                           onClick={() => handleDelete(product.id)}
-                          className="btn-danger text-sm"
+                          className="btn-danger text-xs py-1"
                         >
                           Delete
                         </button>
-                      </td>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop Table View */}
+              <div className="hidden sm:block overflow-x-auto -mx-2 sm:mx-0">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b bg-gray-50">
+                      <th className="text-left py-2 px-2">Name</th>
+                      <th className="text-left py-2 px-2 hidden md:table-cell">Description</th>
+                      <th className="text-left py-2 px-2">Base Price</th>
+                      <th className="text-left py-2 px-2 hidden lg:table-cell">Min Coverage</th>
+                      <th className="text-left py-2 px-2 hidden lg:table-cell">Max Coverage</th>
+                      <th className="text-left py-2 px-2">Actions</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {products.map(product => (
+                      <tr key={product.id} className="border-b hover:bg-gray-50">
+                        <td className="py-3 px-2 font-semibold">{product.name}</td>
+                        <td className="py-3 px-2 hidden md:table-cell text-gray-600 max-w-xs truncate">
+                          {product.description}
+                        </td>
+                        <td className="py-3 px-2 font-bold text-blue-600">₹{product.basePrice}</td>
+                        <td className="py-3 px-2 hidden lg:table-cell">₹{product.minCoverage}</td>
+                        <td className="py-3 px-2 hidden lg:table-cell">₹{product.maxCoverage}</td>
+                        <td className="py-3 px-2 flex gap-1">
+                          <button
+                            onClick={() => handleEdit(product)}
+                            className="btn-secondary text-xs py-1 px-2"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            onClick={() => handleDelete(product.id)}
+                            className="btn-danger text-xs py-1 px-2"
+                          >
+                            Delete
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
         </div>

@@ -26,20 +26,22 @@ import AdminDashboard from './components/admin-portal/Dashboard';
 import AdminProducts from './components/admin-portal/ProductManagement';
 import AdminUsers from './components/admin-portal/UserManagement';
 import AdminReports from './components/admin-portal/AnalyticsCharts';
+import AdminRiskReports from './components/admin-portal/RiskReports';
 import AdminSettings from './components/admin-portal/Settings';
 
 export const SidebarContext = React.createContext();
 
 function PortalLayout({ children }) {
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarMobileOpen, setSidebarMobileOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   return (
-    <SidebarContext.Provider value={{ sidebarOpen, setSidebarOpen }}>
-      <div className="flex h-screen">
-        <Sidebar onToggle={setSidebarOpen} isOpen={sidebarOpen} />
-        <div className={`flex-1 transition-all ${sidebarOpen ? 'ml-56 md:ml-56' : 'ml-20'}`}>
+    <SidebarContext.Provider value={{ sidebarMobileOpen, setSidebarMobileOpen }}>
+      <div className="flex flex-col md:flex-row h-screen w-full overflow-hidden">
+        <Sidebar onMobileToggle={setSidebarMobileOpen} mobileOpen={sidebarMobileOpen} isCollapsed={sidebarCollapsed} onCollapsedChange={setSidebarCollapsed} />
+        <div className="flex-1 flex flex-col w-full overflow-hidden">
           <Navbar />
-          <main className="p-8 bg-gray-50 overflow-auto h-full">
+          <main className="flex-1 p-3 sm:p-4 md:p-6 lg:p-8 bg-gray-50 overflow-auto">
             {children}
           </main>
         </div>
@@ -74,6 +76,7 @@ function App() {
           <Route path="/admin/dashboard" element={<ProtectedRoute requiredRole="admin"><PortalLayout><AdminDashboard /></PortalLayout></ProtectedRoute>} />
           <Route path="/admin/products" element={<ProtectedRoute requiredRole="admin"><PortalLayout><AdminProducts /></PortalLayout></ProtectedRoute>} />
           <Route path="/admin/users" element={<ProtectedRoute requiredRole="admin"><PortalLayout><AdminUsers /></PortalLayout></ProtectedRoute>} />
+          <Route path="/admin/risk-reports" element={<ProtectedRoute requiredRole="admin"><PortalLayout><AdminRiskReports /></PortalLayout></ProtectedRoute>} />
           <Route path="/admin/reports" element={<ProtectedRoute requiredRole="admin"><PortalLayout><AdminReports /></PortalLayout></ProtectedRoute>} />
           <Route path="/admin/settings" element={<ProtectedRoute requiredRole="admin"><PortalLayout><AdminSettings /></PortalLayout></ProtectedRoute>} />
 

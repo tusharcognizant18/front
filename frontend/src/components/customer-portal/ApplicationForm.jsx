@@ -329,35 +329,52 @@ export default function ApplicationForm() {
 
   if (success) {
     return (
-      <div className="max-w-3xl mx-auto">
-        <div className="bg-white p-8 rounded-lg border border-gray-200 text-center py-12">
-          <div className="w-16 h-16 mx-auto mb-4 flex items-center justify-center bg-green-100 rounded-full">
-            <span className="text-3xl text-green-600 font-bold">✓</span>
+      <div className="px-3 sm:px-4 lg:px-6 pb-8">
+        <div className="max-w-2xl mx-auto bg-white p-6 sm:p-8 rounded-xl border border-slate-200 text-center shadow-sm animate-fadeIn">
+          <div className="w-16 h-16 mx-auto mb-6 flex items-center justify-center bg-emerald-100 rounded-full">
+            <svg className="w-8 h-8 text-emerald-600" fill="currentColor" viewBox="0 0 20 20">
+              <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+            </svg>
           </div>
-          <h2 className="text-2xl font-bold text-green-600 mb-2">Application Submitted Successfully!</h2>
-          <p className="text-gray-600 mb-2">Your application has been submitted for review and saved to our database.</p>
-          <p className="text-sm text-gray-500">Our underwriting team will review your application within 3-5 business days.</p>
+          <h2 className="text-2xl font-bold text-emerald-600 mb-2">Application Submitted Successfully!</h2>
+          <p className="text-slate-700 mb-4">Your application has been submitted for review and saved to our database.</p>
+          <p className="text-sm text-slate-600">Our underwriting team will review your application within 3-5 business days.</p>
+          <div className="mt-6 inline-block">
+            <div className="animate-spin h-4 w-4 border-2 border-slate-300 border-t-emerald-600 rounded-full"></div>
+          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="max-w-3xl mx-auto space-y-8">
-      <h1 className="text-3xl font-bold">Insurance Application</h1>
+    <div className="px-3 sm:px-4 lg:px-6 pb-8 space-y-8">
+      <div>
+        <h1 className="text-3xl font-bold text-slate-900">Insurance Application</h1>
+        <p className="text-slate-600 text-sm mt-2">Complete all steps to submit your application</p>
+      </div>
 
-      {/* Progress Bar */}
-      <div className="space-y-2">
-        <div className="flex justify-between text-sm font-medium text-gray-600">
+      {/* Progress Steps */}
+      <div className="space-y-3">
+        <div className="flex justify-between gap-2">
           {stepTitles.map((title, idx) => (
-            <span key={idx} className={idx + 1 <= step ? 'text-blue-600' : ''}>
-              Step {idx + 1}
-            </span>
+            <div key={idx} className="flex-1 text-center">
+              <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm transition-all duration-200 mx-auto mb-2 ${
+                idx + 1 < step ? 'bg-emerald-100 text-emerald-700' :
+                idx + 1 === step ? 'bg-indigo-600 text-white ring-2 ring-indigo-600/20 ring-offset-2' :
+                'bg-slate-100 text-slate-500'
+              }`}>
+                {idx + 1 < step ? '✓' : idx + 1}
+              </div>
+              <p className={`text-xs font-semibold ${
+                idx + 1 <= step ? 'text-slate-900' : 'text-slate-500'
+              } truncate`}>{title}</p>
+            </div>
           ))}
         </div>
-        <div className="w-full bg-gray-200 rounded-full h-2">
+        <div className="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
           <div
-            className="bg-blue-600 h-2 rounded-full transition-all duration-300"
+            className="bg-gradient-to-r from-indigo-600 to-indigo-700 h-2 rounded-full transition-all duration-300"
             style={{ width: `${(step / 4) * 100}%` }}
           />
         </div>
@@ -365,80 +382,89 @@ export default function ApplicationForm() {
 
       {/* Error Message */}
       {errors.submit && (
-        <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
-          <p className="text-red-800 font-medium">{errors.submit}</p>
+        <div className="p-4 bg-red-50 border border-red-200 rounded-lg animate-slideInRight">
+          <p className="text-red-700 font-semibold text-sm">{errors.submit}</p>
         </div>
       )}
 
-      {/* Form Steps */}
-      <div className="bg-white p-8 rounded-lg border border-gray-200 space-y-6">
-        {step === 1 && (
-          <PersonalDetailsStep 
-            formData={formData}
-            setFormData={setFormData}
-            errors={errors}
-            isDobLocked={!!user?.dob}
-            userAge={userAge}
-          />
-        )}
-        
-        {step === 2 && (
-          <InsuranceSelectionStep
-            formData={formData}
-            setFormData={setFormData}
-            errors={errors}
-          />
-        )}
+      {/* Form Container */}
+      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+        <div className="bg-gradient-to-r from-slate-50 to-slate-100 px-5 sm:px-6 py-4 border-b border-slate-200">
+          <h2 className="text-lg font-bold text-slate-900">{stepTitles[step - 1]}</h2>
+          <p className="text-sm text-slate-600 mt-1">Step {step} of 4</p>
+        </div>
 
-        {step === 3 && (
-          <HealthDetailsStep
-            formData={formData}
-            setFormData={setFormData}
-            errors={errors}
-          />
-        )}
-
-        {step === 4 && (
-          <DocumentUploadStep
-            formData={formData}
-            setFormData={setFormData}
-            errors={errors}
-          />
-        )}
-
-        {/* Navigation Buttons */}
-        <div className="flex gap-4 pt-6 border-t">
-          <button
-            onClick={handlePrev}
-            disabled={step === 1 || loading}
-            className="px-6 py-2 border border-gray-300 rounded-lg font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-          >
-            Previous
-          </button>
-          {step < 4 ? (
-            <button
-              onClick={handleNext}
-              disabled={loading || !isCurrentStepValid()}
-              className="ml-auto px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold disabled:opacity-50"
-            >
-              Next
-            </button>
-          ) : (
-            <button
-              onClick={handleSubmit}
-              disabled={loading || formData.documents.length === 0}
-              className="ml-auto px-6 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg font-semibold disabled:opacity-50"
-            >
-              {loading ? 'Submitting...' : 'Submit Application'}
-            </button>
+        <div className="p-5 sm:p-6">
+          {step === 1 && (
+            <PersonalDetailsStep 
+              formData={formData}
+              setFormData={setFormData}
+              errors={errors}
+              isDobLocked={!!user?.dob}
+              userAge={userAge}
+            />
           )}
+          
+          {step === 2 && (
+            <InsuranceSelectionStep
+              formData={formData}
+              setFormData={setFormData}
+              errors={errors}
+            />
+          )}
+
+          {step === 3 && (
+            <HealthDetailsStep
+              formData={formData}
+              setFormData={setFormData}
+              errors={errors}
+            />
+          )}
+
+          {step === 4 && (
+            <DocumentUploadStep
+              formData={formData}
+              setFormData={setFormData}
+              errors={errors}
+            />
+          )}
+
+          {/* Navigation Buttons */}
+          <div className="flex gap-3 pt-6 border-t border-slate-200 mt-6">
+            <button
+              onClick={handlePrev}
+              disabled={step === 1 || loading}
+              className="px-6 py-2.5 rounded-lg border-2 border-slate-300 text-slate-700 font-semibold text-sm hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 active:scale-95"
+            >
+              Previous
+            </button>
+            {step < 4 ? (
+              <button
+                onClick={handleNext}
+                disabled={loading || !isCurrentStepValid()}
+                className="ml-auto px-6 py-2.5 rounded-lg bg-gradient-to-r from-indigo-600 to-indigo-700 text-white font-semibold text-sm hover:shadow-lg hover:shadow-indigo-600/30 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 active:scale-95"
+              >
+                Next
+              </button>
+            ) : (
+              <button
+                onClick={handleSubmit}
+                disabled={loading || formData.documents.length === 0}
+                className="ml-auto px-6 py-2.5 rounded-lg bg-gradient-to-r from-emerald-600 to-emerald-700 text-white font-semibold text-sm hover:shadow-lg hover:shadow-emerald-600/30 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 active:scale-95"
+              >
+                {loading ? (
+                  <span className="flex items-center gap-2">
+                    <span className="inline-block w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+                    Submitting...
+                  </span>
+                ) : (
+                  'Submit Application'
+                )}
+              </button>
+            )}
+          </div>
         </div>
       </div>
-
-      {/* Form Status */}
-      <p className="text-center text-sm text-gray-600">
-        Step {step} of 4 - {stepTitles[step - 1]}
-      </p>
     </div>
   );
 }

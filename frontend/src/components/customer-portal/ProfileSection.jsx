@@ -114,107 +114,145 @@ export default function ProfileSection() {
     ? Math.round(applications.reduce((acc, curr) => acc + curr.riskScore, 0) / applications.length)
     : 0;
 
+  const [successMessage, setSuccessMessage] = useState('');
+
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl md:text-3xl font-bold">My Profile</h1>
+    <div className="space-y-6 px-3 sm:px-4 lg:px-6 pb-8">
+      <div>
+        <h1 className="text-3xl font-bold text-slate-900">My Profile</h1>
+        <p className="text-slate-600 text-sm mt-2">View and manage your personal information</p>
+      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left: Personal Information */}
-        <div className="lg:col-span-2 space-y-6">
-          <div className="card shadow-sm border border-gray-100">
-            <div className="card-header flex justify-between items-center bg-gray-50/50">
-              <h2 className="text-xl font-bold">Personal Information</h2>
-              <button
-                onClick={() => setEditMode(!editMode)}
-                className={editMode ? 'btn-secondary text-sm' : 'btn-primary text-sm'}
-              >
-                {editMode ? 'Cancel' : 'Edit'}
-              </button>
+        <div className="lg:col-span-2">
+          {successMessage && (
+            <div className="mb-6 p-4 bg-emerald-50 border border-emerald-200 rounded-lg animate-slideInRight">
+              <p className="text-emerald-700 font-semibold">{successMessage}</p>
             </div>
-            <div className="card-body">
+          )}
+
+          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
+            <div className="bg-gradient-to-r from-slate-50 to-slate-100 px-5 sm:px-6 py-4 border-b border-slate-200 flex justify-between items-center">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">Personal Information</h2>
+                <p className="text-sm text-slate-600 mt-1">Update your account details</p>
+              </div>
+              {!editMode && (
+                <button
+                  onClick={() => setEditMode(true)}
+                  className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm transition-all duration-200"
+                >
+                  Edit
+                </button>
+              )}
+            </div>
+
+            <div className="p-5 sm:p-6">
               {editMode ? (
-                <form onSubmit={handleSave} className="space-y-4">
-                  <div className="form-group">
-                    <label className="text-sm font-semibold text-gray-700">Full Name (Max 15 chars)</label>
+                <form onSubmit={handleSave} className="space-y-5">
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-900 mb-2">Full Name</label>
                     <input
                       type="text"
                       name="name"
                       value={formData.name}
                       onChange={handleChange}
-                      className={`w-full p-2 border rounded ${errors.name ? 'border-red-500' : 'border-gray-300'}`}
                       maxLength="15"
+                      className={`w-full px-4 py-2.5 rounded-lg border text-sm transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 ${
+                        errors.name ? 'border-red-300 bg-red-50' : 'border-slate-200 bg-white hover:border-slate-300'
+                      }`}
                     />
-                    {errors.name && <p className="text-red-500 text-xs mt-1">{errors.name}</p>}
+                    {errors.name && <p className="text-red-600 text-xs mt-2 font-medium">{errors.name}</p>}
                   </div>
-                  <div className="form-group">
-                    <label className="text-sm font-semibold text-gray-700">Email</label>
+
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-900 mb-2">Email Address</label>
                     <input
                       type="email"
                       name="email"
                       value={formData.email}
                       onChange={handleChange}
-                      className={`w-full p-2 border rounded ${errors.email ? 'border-red-500' : 'border-gray-300'}`}
+                      className={`w-full px-4 py-2.5 rounded-lg border text-sm transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 ${
+                        errors.email ? 'border-red-300 bg-red-50' : 'border-slate-200 bg-white hover:border-slate-300'
+                      }`}
                     />
-                    {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email}</p>}
+                    {errors.email && <p className="text-red-600 text-xs mt-2 font-medium">{errors.email}</p>}
                   </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="form-group">
-                      <label className="text-sm font-semibold text-gray-700">Phone</label>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <div>
+                      <label className="block text-sm font-semibold text-slate-900 mb-2">Phone Number</label>
                       <input
                         type="tel"
                         name="phone"
                         value={formData.phone}
                         onChange={handleChange}
-                        className={`w-full p-2 border rounded ${errors.phone ? 'border-red-500' : 'border-gray-300'}`}
+                        className={`w-full px-4 py-2.5 rounded-lg border text-sm transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 ${
+                          errors.phone ? 'border-red-300 bg-red-50' : 'border-slate-200 bg-white hover:border-slate-300'
+                        }`}
                       />
-                      {errors.phone && <p className="text-red-500 text-xs mt-1">{errors.phone}</p>}
+                      {errors.phone && <p className="text-red-600 text-xs mt-2 font-medium">{errors.phone}</p>}
                     </div>
-                    <div className="form-group">
-                      <label className="text-sm font-semibold text-gray-700">Date of Birth</label>
+
+                    <div>
+                      <label className="block text-sm font-semibold text-slate-900 mb-2">Date of Birth</label>
                       <input
                         type="date"
                         name="dob"
-                        className={`w-full p-2 border rounded ${isDobLocked ? 'bg-gray-100 cursor-not-allowed' : 'border-gray-300'}`}
                         value={formData.dob}
                         onChange={handleChange}
                         disabled={isDobLocked}
+                        className={`w-full px-4 py-2.5 rounded-lg border text-sm transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 ${
+                          isDobLocked ? 'bg-slate-100 cursor-not-allowed border-slate-300' : 'border-slate-200 bg-white hover:border-slate-300'
+                        }`}
                       />
                       {isDobLocked && (
-                        <p className="text-amber-600 text-[10px] mt-1 italic font-medium">
+                        <p className="text-amber-600 text-xs mt-2 font-medium">
                           Note: Date of Birth cannot be changed once saved.
                         </p>
                       )}
                     </div>
                   </div>
-                  <button 
-                    type="submit" 
-                    className="btn-success px-6 py-2 rounded font-bold text-white bg-green-600 disabled:opacity-50"
-                    disabled={!isFormValid()}
-                  >
-                    Save Changes
-                  </button>
+
+                  <div className="flex gap-3 pt-4">
+                    <button 
+                      type="submit" 
+                      className="px-6 py-2.5 rounded-lg bg-gradient-to-r from-emerald-600 to-emerald-700 text-white font-semibold text-sm transition-all duration-200 hover:shadow-lg hover:shadow-emerald-600/30 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+                      disabled={!isFormValid()}
+                    >
+                      Save Changes
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditMode(false)}
+                      className="px-6 py-2.5 rounded-lg border-2 border-slate-300 text-slate-700 font-semibold text-sm hover:bg-slate-50 transition-all duration-200 active:scale-95"
+                    >
+                      Cancel
+                    </button>
+                  </div>
                 </form>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div>
-                    <p className="text-gray-500 text-xs uppercase font-bold tracking-wider">Full Name</p>
-                    <p className="font-semibold text-lg">{user?.name}</p>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="p-4 bg-slate-50 rounded-lg border border-slate-200">
+                    <p className="text-xs font-semibold text-slate-600 uppercase tracking-wider">Full Name</p>
+                    <p className="text-lg font-semibold text-slate-900 mt-2">{formData.name}</p>
                   </div>
-                  <div>
-                    <p className="text-gray-500 text-xs uppercase font-bold tracking-wider">Email</p>
-                    <p className="font-semibold text-lg">{user?.email}</p>
+                  <div className="p-4 bg-slate-50 rounded-lg border border-slate-200">
+                    <p className="text-xs font-semibold text-slate-600 uppercase tracking-wider">Email</p>
+                    <p className="text-lg font-semibold text-slate-900 mt-2">{formData.email}</p>
                   </div>
-                  <div>
-                    <p className="text-gray-500 text-xs uppercase font-bold tracking-wider">Phone</p>
-                    <p className="font-semibold">{user?.phone || 'Not provided'}</p>
+                  <div className="p-4 bg-slate-50 rounded-lg border border-slate-200">
+                    <p className="text-xs font-semibold text-slate-600 uppercase tracking-wider">Phone</p>
+                    <p className="text-lg font-semibold text-slate-900 mt-2">{formData.phone || 'Not set'}</p>
                   </div>
-                  <div>
-                    <p className="text-gray-500 text-xs uppercase font-bold tracking-wider">Date of Birth</p>
-                    <p className="font-semibold">{user?.dob ? formatDate(user.dob) : 'Not provided'}</p>
+                  <div className="p-4 bg-slate-50 rounded-lg border border-slate-200">
+                    <p className="text-xs font-semibold text-slate-600 uppercase tracking-wider">Date of Birth</p>
+                    <p className="text-lg font-semibold text-slate-900 mt-2">{formData.dob ? formatDate(formData.dob) : 'Not set'}</p>
                   </div>
-                  <div>
-                    <p className="text-gray-500 text-xs uppercase font-bold tracking-wider">Customer ID</p>
-                    <p className="font-semibold">{user?.id || 'N/A'}</p>
+                  <div className="p-4 bg-slate-50 rounded-lg border border-slate-200">
+                    <p className="text-xs font-semibold text-slate-600 uppercase tracking-wider">Customer ID</p>
+                    <p className="font-mono text-sm text-indigo-600 font-semibold mt-2">{user?.id || 'N/A'}</p>
                   </div>
                 </div>
               )}
@@ -224,21 +262,26 @@ export default function ProfileSection() {
 
         {/* Right: Risk Score Card */}
         <div className="lg:col-span-1">
-          <div className="card shadow-sm border border-gray-100 h-full">
-            <div className="card-header bg-gray-50/50">
-              <h2 className="text-xl font-bold">Risk Assessment</h2>
+          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm h-full">
+            <div className="bg-gradient-to-r from-slate-50 to-slate-100 px-5 sm:px-6 py-4 border-b border-slate-200">
+              <h2 className="text-lg font-bold text-slate-900">Risk Assessment</h2>
+              <p className="text-sm text-slate-600 mt-1">Your current risk profile</p>
             </div>
-            <div className="card-body flex flex-col items-center justify-center py-10">
-              <div className={`w-32 h-32 rounded-full border-8 flex items-center justify-center mb-4 ${
-                averageRisk > 70 ? 'border-red-500 text-red-600' :
-                averageRisk > 40 ? 'border-yellow-500 text-yellow-600' :
-                'border-green-500 text-green-600'
+            <div className="p-6 flex flex-col items-center justify-center">
+              <div className={`w-32 h-32 rounded-full border-8 flex items-center justify-center mb-4 flex-shrink-0 transition-all duration-200 ${
+                averageRisk > 70 ? 'border-red-500 bg-red-50' :
+                averageRisk > 40 ? 'border-amber-500 bg-amber-50' :
+                'border-emerald-500 bg-emerald-50'
               }`}>
-                <span className="text-4xl font-black">{loading ? '...' : averageRisk}</span>
+                <span className={`text-4xl font-black ${
+                  averageRisk > 70 ? 'text-red-600' :
+                  averageRisk > 40 ? 'text-amber-600' :
+                  'text-emerald-600'
+                }`}>{loading ? '...' : averageRisk}</span>
               </div>
-              <p className="text-sm font-bold uppercase text-gray-500 mb-2">Current Risk Profile</p>
-              <p className="text-xs text-center text-gray-400">
-                Based on your {applications.length} latest application results.
+              <p className="text-xs font-semibold text-slate-600 uppercase tracking-widest mb-2">Current Risk Score</p>
+              <p className="text-sm text-center text-slate-600">
+                Based on {applications.length} application{applications.length !== 1 ? 's' : ''}
               </p>
             </div>
           </div>

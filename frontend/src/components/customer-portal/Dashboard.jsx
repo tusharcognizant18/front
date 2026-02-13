@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../hooks/useAuth';
-import { applicationAPI, policyAPI } from '../../utils/api';
-import { Link } from 'react-router-dom';
+import { applicationAPI, policyAPI, premiumPaymentAPI } from '../../utils/api';
+import { Link, useNavigate } from 'react-router-dom';
 
 export default function Dashboard() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [applications, setApplications] = useState([]);
   const [policies, setPolicies] = useState([]);
   const [unpaidPolicies, setUnpaidPolicies] = useState([]);
@@ -15,16 +16,32 @@ export default function Dashboard() {
     loadData();
   }, [user]);
 
+  const handlePayNow = (policy) => {
+    const premiumPayment = policy.premiumPayment;
+    navigate('/customer/payment', { state: { policy, premiumPayment } });
+  };
+
   const loadData = async () => {
     try {
       if (user?.id) {
-        const [appsRes, policiesRes] = await Promise.all([
+        const [appsRes, policiesRes, paymentsRes] = await Promise.all([
           applicationAPI.getByCustomer(user.id),
-          policyAPI.getByCustomer(user.id)
+          policyAPI.getByCustomer(user.id),
+          premiumPaymentAPI.getByCustomer(user.id)
         ]);
         
         const rawApps = appsRes.data || [];
         const rawPolicies = policiesRes.data || [];
+        const rawPayments = paymentsRes.data || [];
+        
+        // Create map of policyId to payment details
+        const paymentMap = {};
+        rawPayments.forEach(p => {
+          paymentMap[p.policyId] = p;
+        });
+        
+        // Create set of app IDs that have payments
+        const appsWithPayments = new Set(rawPayments.map(p => p.policyId));
         
         setApplications(rawApps);
         setPolicies(rawPolicies);
@@ -32,22 +49,20 @@ export default function Dashboard() {
         // Get approved applications that don't have paid policies yet
         const approvedApps = rawApps.filter(a => a.status === 'approved');
         
-        // Filter unpaid policies - only show those with status !== 'paid'
-        const unpaid = rawPolicies.filter(p => p.status !== 'paid');
+        // Filter unpaid policies - only show those with status !== 'paid' AND premium payment is not PAID
+        const unpaid = rawPolicies.filter(p => {
+          const paymentStatus = paymentMap[p.id]?.status;
+          return p.status !== 'paid' && paymentStatus !== 'PAID';
+        });
         
-        // If no policies exist but there are approved apps, show pending for those
-        if (unpaid.length === 0 && approvedApps.length > 0) {
-          const pendingPayments = approvedApps.map(app => ({
-            id: `POL-${app.id}`,
-            customerId: user.id,
-            productType: app.insuranceType || app.productType,
-            premium: app.premium,
-            status: 'pending'
-          }));
-          setUnpaidPolicies(pendingPayments);
-        } else {
-          setUnpaidPolicies(unpaid);
-        }
+        // Attach premium payment data to policies
+        const enrichedUnpaid = unpaid.map(policy => ({
+          ...policy,
+          premiumPayment: paymentMap[policy.id]
+        }));
+        
+        // Only show policies that actually exist in the database
+        setUnpaidPolicies(enrichedUnpaid);
       }
     } catch (err) {
       console.error('Error loading dashboard:', err);
@@ -82,110 +97,140 @@ export default function Dashboard() {
     activePolicies: policies.filter(p => p.status === 'active').length
   };
 
-  if (loading) return <div className="p-6 text-center">Loading dashboard...</div>;
+  if (loading) return <div className="p-4 sm:p-6 text-center text-sm sm:text-base">Loading dashboard...</div>;
 
   return (
-    <div className="space-y-6">
-      <div className="flex justify-between items-start">
+    <div className="space-y-4 sm:space-y-6 px-3 sm:px-4 lg:px-6 pb-8">
+      <div className="flex flex-col sm:flex-row justify-between items-start gap-4">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold">Dashboard</h1>
-          <p className="text-gray-600">Welcome back, {user?.name}</p>
+          <h1 className="text-3xl font-bold text-slate-900">Dashboard</h1>
+          <p className="text-slate-600 text-sm mt-2">Welcome back, <span className="font-semibold text-slate-900">{user?.name}</span></p>
         </div>
-        <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 text-right">
-          <p className="text-xs uppercase font-semibold text-gray-500 tracking-wider">Customer ID</p>
-          <p className="text-lg font-bold text-gray-800 mt-1">{user?.id || 'N/A'}</p>
+        <div className="bg-gradient-to-br from-indigo-50 to-blue-50 border border-indigo-200 rounded-xl p-4 text-right w-full sm:w-auto shadow-sm">
+          <p className="text-xs uppercase font-semibold text-indigo-600 tracking-wider">Customer ID</p>
+          <p className="text-lg font-bold text-indigo-900 mt-2 font-mono">{user?.id || 'N/A'}</p>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="card"><div className="card-body"><p className="stat-label">Total Applications</p><p className="stat-value stat-value-primary">{stats.totalApps}</p></div></div>
-        <div className="card"><div className="card-body"><p className="stat-label">Approved</p><p className="stat-value stat-value-green">{stats.approved}</p></div></div>
-        <div className="card"><div className="card-body"><p className="stat-label">Pending</p><p className="stat-value stat-value-yellow">{stats.pending}</p></div></div>
-        <div className="card"><div className="card-body"><p className="stat-label">Active Policies</p><p className="stat-value stat-value-blue">{stats.activePolicies}</p></div></div>
+      <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="bg-white rounded-lg border border-slate-200 p-4 sm:p-5 hover:border-slate-300 hover:shadow-md transition-all duration-300">
+          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Total Applications</p>
+          <p className="text-2xl sm:text-3xl font-bold text-indigo-600 mt-3">{stats.totalApps}</p>
+        </div>
+        <div className="bg-white rounded-lg border border-slate-200 p-4 sm:p-5 hover:border-slate-300 hover:shadow-md transition-all duration-300">
+          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Approved</p>
+          <p className="text-2xl sm:text-3xl font-bold text-green-600 mt-3">{stats.approved}</p>
+        </div>
+        <div className="bg-white rounded-lg border border-slate-200 p-4 sm:p-5 hover:border-slate-300 hover:shadow-md transition-all duration-300">
+          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Pending</p>
+          <p className="text-2xl sm:text-3xl font-bold text-amber-600 mt-3">{stats.pending}</p>
+        </div>
+        <div className="bg-white rounded-lg border border-slate-200 p-4 sm:p-5 hover:border-slate-300 hover:shadow-md transition-all duration-300">
+          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Active Policies</p>
+          <p className="text-2xl sm:text-3xl font-bold text-blue-600 mt-3">{stats.activePolicies}</p>
+        </div>
       </div>
 
-      <div className="card border border-gray-200">
-        <div className="card-header flex justify-between items-center border-b">
-          <h2 className="font-bold text-gray-800">Pending Payments</h2>
-          <Link to="/customer/policies" className="text-primary hover:underline text-sm font-semibold">View All Policies</Link>
+      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-300">
+        <div className="bg-gradient-to-r from-slate-50 to-slate-100 px-5 sm:px-6 py-4 border-b border-slate-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+          <h2 className="font-bold text-slate-900 text-lg">Pending Payments</h2>
+          <Link to="/customer/policies" className="text-indigo-600 hover:text-indigo-700 text-sm font-semibold transition-colors duration-200">View All Policies →</Link>
         </div>
-        <div className="card-body">
+        <div className="p-5 sm:p-6">
           {unpaidPolicies.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {unpaidPolicies.map(policy => (
-                <div key={policy.id} className="bg-white p-4 rounded-lg border border-amber-200 shadow-sm bg-gradient-to-r from-amber-50 to-white">
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <p className="text-xs font-bold text-amber-700 uppercase tracking-wider">{policy.productType}</p>
-                      <p className="text-sm font-semibold text-gray-700 mt-1">ID: {policy.id}</p>
-                      <p className="text-2xl font-black text-gray-900 mt-2">₹{typeof policy.premium === 'object' ? policy.premium.finalPremium : policy.premium}</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {unpaidPolicies.map(policy => {
+                const amount = policy.premiumPayment?.finalAmount || policy.premium;
+                const basePremium = policy.premiumPayment?.basePremium || Math.round(policy.premium / 1.18);
+                const taxAmount = policy.premiumPayment?.taxAmount || Math.round(policy.premium * 0.18);
+                
+                return (
+                  <div key={policy.id} className="bg-gradient-to-br from-amber-50 to-white p-4 rounded-lg border border-amber-200 hover:border-amber-300 hover:shadow-md transition-all duration-300">
+                    <div className="flex justify-between items-start gap-3 mb-3">
+                      <div className="flex-1">
+                        <p className="text-xs font-bold text-amber-700 uppercase tracking-wider">{policy.productType}</p>
+                        <p className="text-sm font-semibold text-slate-700 mt-2">ID: {policy.id}</p>
+                      </div>
+                      <span className="bg-amber-100 text-amber-800 text-xs font-bold px-3 py-1 rounded-full">Pending</span>
                     </div>
-                    <span className="bg-amber-100 text-amber-700 text-[10px] font-black px-2 py-1 rounded uppercase">Pending</span>
+                    {policy.premiumPayment ? (
+                      <div className="mt-4 space-y-1 text-xs text-slate-600 mb-4">
+                        <p>Base Premium: <span className="font-semibold text-slate-800">₹{basePremium.toLocaleString()}</span></p>
+                        <p>Tax (18%): <span className="font-semibold text-slate-800">₹{taxAmount.toLocaleString()}</span></p>
+                      </div>
+                    ) : null}
+                    <p className="text-2xl font-black text-slate-900 mb-4">₹{amount.toLocaleString()}</p>
+                    <button 
+                      onClick={() => handlePayNow(policy)}
+                      className="w-full px-4 py-2.5 rounded-lg bg-gradient-to-r from-amber-500 to-amber-600 text-white font-semibold text-sm transition-all duration-200 hover:shadow-lg hover:shadow-amber-500/30 active:scale-95"
+                    >
+                      Pay Now
+                    </button>
                   </div>
-                  <Link to="/customer/policies">
-                    <button className="btn-primary w-full mt-3 text-sm py-2">Pay Now</button>
-                  </Link>
-                </div>
-              ))}
+                );
+              })}
             </div>
           ) : (
-            <div className="text-center py-6">
-              <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-green-100 text-green-600 mb-3">
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+            <div className="text-center py-8">
+              <div className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-green-100 text-green-600 mb-3 animate-pulse">
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-7 w-7" fill="currentColor" viewBox="0 0 24 24">
+                  <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z" />
                 </svg>
               </div>
-              <p className="text-gray-600 font-medium">No pending payments. You're all caught up!</p>
+              <p className="text-slate-700 font-semibold">No pending payments</p>
+              <p className="text-slate-500 text-sm mt-1">You're all caught up!</p>
             </div>
           )}
         </div>
       </div>
 
-      <div className="card">
-        <div className="card-header flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-          <h2>Recent Applications</h2>
-          <div className="flex items-center gap-2">
-            <label className="text-sm text-gray-500 font-medium">Filter:</label>
+      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-300">
+        <div className="bg-gradient-to-r from-slate-50 to-slate-100 px-5 sm:px-6 py-4 border-b border-slate-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+          <h2 className="font-bold text-slate-900 text-lg">Recent Applications & Policies</h2>
+          <div className="flex items-center gap-3 w-full sm:w-auto">
+            <label className="text-xs font-semibold text-slate-600 whitespace-nowrap">Filter:</label>
             <select 
               value={filterStatus}
               onChange={(e) => setFilterStatus(e.target.value)}
-              className="border rounded px-3 py-1 text-sm outline-none focus:ring-2 focus:ring-primary/20"
+              className="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all duration-200"
             >
               <option value="all">All Status</option>
               <option value="approved">Approved</option>
-              <option value="pending">Yet to be Approved</option>
+              <option value="pending">Pending</option>
               <option value="paid">Paid</option>
               <option value="rejected">Rejected</option>
             </select>
           </div>
         </div>
-        <div className="card-body">
+        <div className="p-5 sm:p-6 overflow-x-auto">
           {filterStatus === 'paid' ? (
             // Display only paid policies
             filteredPolicies.length === 0 ? (
-              <p className="text-gray-600 text-center py-4">No paid policies found.</p>
+              <div className="text-center py-8">
+                <p className="text-slate-500 font-medium">No paid policies found</p>
+              </div>
             ) : (
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto -mx-5 sm:-mx-6">
                 <table className="w-full">
                   <thead>
-                    <tr className="text-left border-b">
-                      <th className="pb-3">Policy Type</th>
-                      <th className="hidden sm:table-cell pb-3">Policy ID</th>
-                      <th className="pb-3">Status</th>
-                      <th className="hidden md:table-cell pb-3">Premium</th>
+                    <tr className="border-b border-slate-200 bg-slate-50">
+                      <th className="px-5 sm:px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Product</th>
+                      <th className="hidden sm:table-cell px-5 sm:px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Policy ID</th>
+                      <th className="px-5 sm:px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Status</th>
+                      <th className="hidden md:table-cell px-5 sm:px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Premium</th>
                     </tr>
                   </thead>
                   <tbody>
                     {filteredPolicies.slice(0, 10).map(policy => (
-                      <tr key={policy.id} className="border-b last:border-0 hover:bg-gray-50">
-                        <td className="py-4 font-semibold">{policy.productType || policy.insuranceType}</td>
-                        <td className="hidden sm:table-cell py-4 text-sm text-gray-600">{policy.id}</td>
-                        <td className="py-4">
-                          <span className="bg-green-100 text-green-800 text-xs px-2 py-1 rounded font-bold uppercase">
+                      <tr key={policy.id} className="border-b border-slate-100 hover:bg-slate-50 transition-colors duration-150">
+                        <td className="px-5 sm:px-6 py-4 font-semibold text-slate-900">{policy.productType || policy.insuranceType}</td>
+                        <td className="hidden sm:table-cell px-5 sm:px-6 py-4 text-sm text-slate-600">{policy.id}</td>
+                        <td className="px-5 sm:px-6 py-4">
+                          <span className="bg-emerald-100 text-emerald-800 text-xs font-bold px-3 py-1 rounded-full">
                             Paid
                           </span>
                         </td>
-                        <td className="hidden md:table-cell py-4">₹{typeof policy.premium === 'object' ? policy.premium.finalPremium : policy.premium}</td>
+                        <td className="hidden md:table-cell px-5 sm:px-6 py-4 text-slate-900 font-semibold">₹{typeof policy.premium === 'object' ? policy.premium.finalPremium : policy.premium}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -193,47 +238,57 @@ export default function Dashboard() {
               </div>
             )
           ) : (
-            // Display applications for other filters (including "All Status")
+            // Display applications for other filters
             filteredApplications.length === 0 && filteredPolicies.length === 0 ? (
-              <p className="text-gray-600 text-center py-4">No data found matching this filter.</p>
+              <div className="text-center py-8">
+                <p className="text-slate-500 font-medium">No applications found matching this filter</p>
+              </div>
             ) : (
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto -mx-5 sm:-mx-6">
                 <table className="w-full">
                   <thead>
-                    <tr className="text-left border-b">
-                      <th className="pb-3">Product</th>
-                      <th className="hidden sm:table-cell pb-3">Applied Date / Policy ID</th>
-                      <th className="pb-3">Status</th>
-                      <th className="hidden md:table-cell pb-3">Premium</th>
+                    <tr className="border-b border-slate-200 bg-slate-50">
+                      <th className="px-5 sm:px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Product</th>
+                      <th className="hidden sm:table-cell px-5 sm:px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Applied Date</th>
+                      <th className="px-5 sm:px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Status</th>
+                      <th className="hidden md:table-cell px-5 sm:px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Premium</th>
                     </tr>
                   </thead>
                   <tbody>
                     {filteredApplications.slice(0, 10).map(app => {
                       const status = getAppStatusInfo(app);
+                      const statusBgColor = status.class === 'bg-green-100 text-green-800' 
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : status.class === 'bg-red-100 text-red-800'
+                        ? 'bg-red-100 text-red-800'
+                        : status.class === 'bg-gray-100 text-gray-800'
+                        ? 'bg-slate-100 text-slate-800'
+                        : 'bg-blue-100 text-blue-800';
+                      
                       return (
-                        <tr key={app.id} className="border-b last:border-0 hover:bg-gray-50">
-                          <td className="py-4 font-semibold">{app.productType}</td>
-                          <td className="hidden sm:table-cell py-4 text-sm text-gray-600">{app.appliedDate}</td>
-                          <td className="py-4">
-                            <span className={`${status.class} text-xs px-2 py-1 rounded font-bold uppercase`}>
+                        <tr key={app.id} className="border-b border-slate-100 hover:bg-slate-50 transition-colors duration-150">
+                          <td className="px-5 sm:px-6 py-4 font-semibold text-slate-900">{app.productType}</td>
+                          <td className="hidden sm:table-cell px-5 sm:px-6 py-4 text-sm text-slate-600">{app.appliedDate}</td>
+                          <td className="px-5 sm:px-6 py-4">
+                            <span className={`${statusBgColor} text-xs font-bold px-3 py-1 rounded-full`}>
                               {status.label}
                             </span>
                           </td>
-                          <td className="hidden md:table-cell py-4">₹{typeof app.premium === 'object' ? app.premium.finalPremium : app.premium}</td>
+                          <td className="hidden md:table-cell px-5 sm:px-6 py-4 text-slate-900 font-semibold">₹{typeof app.premium === 'object' ? app.premium.finalPremium : app.premium}</td>
                         </tr>
                       );
                     })}
                     {filterStatus === 'all' && filteredPolicies.length > 0 && (
                       filteredPolicies.slice(0, 10).map(policy => (
-                        <tr key={`policy-${policy.id}`} className="border-b last:border-0 hover:bg-gray-50">
-                          <td className="py-4 font-semibold">{policy.productType || policy.insuranceType}</td>
-                          <td className="hidden sm:table-cell py-4 text-sm text-gray-600">{policy.id}</td>
-                          <td className="py-4">
-                            <span className="bg-green-100 text-green-800 text-xs px-2 py-1 rounded font-bold uppercase">
+                        <tr key={`policy-${policy.id}`} className="border-b border-slate-100 hover:bg-slate-50 transition-colors duration-150">
+                          <td className="px-5 sm:px-6 py-4 font-semibold text-slate-900">{policy.productType || policy.insuranceType}</td>
+                          <td className="hidden sm:table-cell px-5 sm:px-6 py-4 text-sm text-slate-600">{policy.id}</td>
+                          <td className="px-5 sm:px-6 py-4">
+                            <span className="bg-emerald-100 text-emerald-800 text-xs font-bold px-3 py-1 rounded-full">
                               Paid
                             </span>
                           </td>
-                          <td className="hidden md:table-cell py-4">₹{typeof policy.premium === 'object' ? policy.premium.finalPremium : policy.premium}</td>
+                          <td className="hidden md:table-cell px-5 sm:px-6 py-4 text-slate-900 font-semibold">₹{typeof policy.premium === 'object' ? policy.premium.finalPremium : policy.premium}</td>
                         </tr>
                       ))
                     )}

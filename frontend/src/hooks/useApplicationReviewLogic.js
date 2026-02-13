@@ -1,0 +1,94 @@
+import { useState } from 'react';
+import { applicationAPI, policyAPI, premiumPaymentAPI, underwritingDecisionAPI } from '../utils/api';
+import { generatePolicy, createPremiumPayment, createUnderwritingDecision } from '../utils/riskEngine';
+
+export const useApplicationReviewLogic = (setApplications) => {
+  const [reviewingId, setReviewingId] = useState(null);
+  const [savingId, setSavingId] = useState(null);
+  const [premiumAdjustments, setPremiumAdjustments] = useState({});
+
+  const handleApprove = async (app) => {
+    setSavingId(app.id);
+    try {
+      const decision = createUnderwritingDecision({ 
+        id: `RA-${app.id}`, 
+        result: 'APPROVED',
+        riskScore: app.riskScore,
+        reason: 'Application approved by underwriter',
+        exclusions: []
+      }, app.customerId);
+
+      await underwritingDecisionAPI.create(decision);
+
+      const finalPremium = premiumAdjustments[app.id] || app.premium || 1500;
+
+      const premiumBreakdown = {
+        basePremium: 1500,
+        riskFactor: app.riskScore > 70 ? 1.5 : app.riskScore > 40 ? 1.0 : 0.8,
+        coverageMultiplier: 1.0,
+        finalPremium: finalPremium
+      };
+
+      const policy = generatePolicy(app, {
+        riskScore: app.riskScore,
+        coverageLimits: { maxCoverage: 500000 },
+        exclusions: []
+      }, premiumBreakdown);
+
+      await policyAPI.create(policy);
+
+      const payment = createPremiumPayment(policy);
+      await premiumPaymentAPI.create(payment);
+
+      await applicationAPI.updateStatus(app.id, 'approved');
+      setApplications(prev => prev.map(a => a.id === app.id ? { ...a, status: 'approved' } : a));
+      setReviewingId(null);
+      setPremiumAdjustments(prev => {
+        const updated = { ...prev };
+        delete updated[app.id];
+        return updated;
+      });
+      alert('✓ Application approved! Policy generated with confirmed premium.');
+    } catch (err) {
+      console.error('Error approving application:', err);
+      alert('Error approving application');
+    } finally {
+      setSavingId(null);
+    }
+  };
+
+  const handleReject = async (app) => {
+    setSavingId(app.id);
+    try {
+      const decision = createUnderwritingDecision({ 
+        id: `RA-${app.id}`, 
+        result: 'DECLINED',
+        riskScore: app.riskScore,
+        reason: 'Application declined by underwriter',
+        exclusions: []
+      }, app.customerId);
+
+      await underwritingDecisionAPI.create(decision);
+
+      await applicationAPI.updateStatus(app.id, 'rejected');
+      setApplications(prev => prev.map(a => a.id === app.id ? { ...a, status: 'rejected' } : a));
+      setReviewingId(null);
+      alert('Application rejected!');
+    } catch (err) {
+      console.error('Error rejecting application:', err);
+      alert('Error rejecting application');
+    } finally {
+      setSavingId(null);
+    }
+  };
+
+  return {
+    reviewingId,
+    setReviewingId,
+    savingId,
+    premiumAdjustments,
+    setPremiumAdjustments,
+    handleApprove,
+    handleReject
+  };
+};

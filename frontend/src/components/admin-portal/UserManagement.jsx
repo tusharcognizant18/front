@@ -23,16 +23,10 @@ export default function UserManagement() {
   }, []);
 
   const filtered = customers.filter(c =>
-    c.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    c.email?.toLowerCase().includes(searchTerm.toLowerCase())
+    (c.status !== 'inactive') &&
+    (c.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    c.email?.toLowerCase().includes(searchTerm.toLowerCase()))
   );
-
-  const handleDeactivate = (customerId) => {
-    if (window.confirm('Are you sure you want to deactivate this customer?')) {
-      setCustomers(prev => prev.map(c => c.id === customerId ? { ...c, status: 'inactive' } : c));
-      alert('Customer deactivated!');
-    }
-  };
 
   return (
     <div className="space-y-6">
@@ -70,8 +64,6 @@ export default function UserManagement() {
                     <th className="text-left py-2">Email</th>
                     <th className="text-left py-2 hidden sm:table-cell">Phone</th>
                     <th className="text-left py-2 hidden md:table-cell">Registered</th>
-                    <th className="text-left py-2">Status</th>
-                    <th className="text-left py-2">Action</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -83,27 +75,6 @@ export default function UserManagement() {
                       <td className="py-3 hidden md:table-cell text-sm">
                         {customer.createdAt ? formatDate(customer.createdAt) : '-'}
                       </td>
-                      <td className="py-3">
-                        <span className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                          customer.status === 'active' ? 'badge-success' : 'badge-secondary'
-                        }`}>
-                          {customer.status || 'active'}
-                        </span>
-                      </td>
-                      <td className="py-3">
-                        {customer.status !== 'inactive' ? (
-                          <button
-                            onClick={() => handleDeactivate(customer.id)}
-                            className="btn-secondary text-sm"
-                          >
-                            Deactivate
-                          </button>
-                        ) : (
-                          <button disabled className="btn-secondary text-sm opacity-50 cursor-not-allowed">
-                            Inactive
-                          </button>
-                        )}
-                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -114,7 +85,7 @@ export default function UserManagement() {
       </div>
 
       {/* Statistics */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="card">
           <div className="card-body">
             <p className="text-gray-600 text-sm mb-2">Total Customers</p>
@@ -123,17 +94,9 @@ export default function UserManagement() {
         </div>
         <div className="card">
           <div className="card-body">
-            <p className="text-gray-600 text-sm mb-2">Active</p>
+            <p className="text-gray-600 text-sm mb-2">Active Users</p>
             <p className="text-3xl font-bold text-green-600">
-              {customers.filter(c => c.status !== 'inactive').length}
-            </p>
-          </div>
-        </div>
-        <div className="card">
-          <div className="card-body">
-            <p className="text-gray-600 text-sm mb-2">Inactive</p>
-            <p className="text-3xl font-bold text-red-600">
-              {customers.filter(c => c.status === 'inactive').length}
+              {filtered.length}
             </p>
           </div>
         </div>
