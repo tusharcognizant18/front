@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { applicationAPI, customerAPI, policyAPI } from '../../utils/api';
+import { applicationAPI, authAPI, policyAPI } from '../../utils/api';
 import { getPremiumValue } from '../../utils/helpers';
 import {
   BarChart, Bar,
@@ -28,11 +28,11 @@ export default function Dashboard() {
     const loadDashboard = async () => {
       try {
         const appsRes = await applicationAPI.getAll();
-        const customersRes = await customerAPI.getAll();
+        const usersRes = await authAPI.getAllUsers();
         const policiesRes = await policyAPI.getAll();
 
         const appsList = appsRes.data || [];
-        const customers = customersRes.data || [];
+        const customers = (usersRes.data || []).filter(u => u.role === 'CUSTOMER');
         const policies = policiesRes.data || [];
 
         setApps(appsList);

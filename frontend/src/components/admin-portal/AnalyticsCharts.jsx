@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { applicationAPI, customerAPI } from '../../utils/api';
+import { applicationAPI } from '../../utils/api';
 import { getPremiumValue } from '../../utils/helpers';
 import {
   BarChart, Bar, LineChart, Line, PieChart, Pie, Cell,
@@ -20,7 +20,6 @@ export default function AnalyticsCharts() {
     const loadChartData = async () => {
       try {
         const appsRes = await applicationAPI.getAll();
-        const customersRes = await customerAPI.getAll();
         let appsList = appsRes.data || [];
 
         setApps(appsList);

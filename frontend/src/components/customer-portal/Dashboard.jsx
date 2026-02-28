@@ -43,26 +43,36 @@ export default function Dashboard() {
         // Create set of app IDs that have payments
         const appsWithPayments = new Set(rawPayments.map(p => p.policyId));
         
-        setApplications(rawApps);
-        setPolicies(rawPolicies);
-        
+        // Enrich applications with premium payment data from associated policies
+        const enrichedApps = rawApps.map(app => {
+          // Find any policy associated with this application
+          const associatedPolicy = rawPolicies.find(p => p.applicationId === app.id || p.id?.includes(String(app.id)));
+          return {
+            ...app,
+            premiumPayment: associatedPolicy ? paymentMap[associatedPolicy.id] : null
+          };
+        });
+
+        // Enrich policies with premium payment data
+        const enrichedPolicies = rawPolicies.map(policy => ({
+          ...policy,
+          premiumPayment: paymentMap[policy.id]
+        }));
+
+        setApplications(enrichedApps);
+        setPolicies(enrichedPolicies);
+
         // Get approved applications that don't have paid policies yet
-        const approvedApps = rawApps.filter(a => a.status === 'approved');
-        
+        const approvedApps = enrichedApps.filter(a => a.status === 'approved');
+
         // Filter unpaid policies - only show those with status !== 'paid' AND premium payment is not PAID
-        const unpaid = rawPolicies.filter(p => {
+        const unpaid = enrichedPolicies.filter(p => {
           const paymentStatus = paymentMap[p.id]?.status;
           return p.status !== 'paid' && paymentStatus !== 'PAID';
         });
         
-        // Attach premium payment data to policies
-        const enrichedUnpaid = unpaid.map(policy => ({
-          ...policy,
-          premiumPayment: paymentMap[policy.id]
-        }));
-        
         // Only show policies that actually exist in the database
-        setUnpaidPolicies(enrichedUnpaid);
+        setUnpaidPolicies(unpaid);
       }
     } catch (err) {
       console.error('Error loading dashboard:', err);
@@ -86,9 +96,21 @@ export default function Dashboard() {
     return true;
   });
 
-  const filteredPolicies = (filterStatus === 'paid' || filterStatus === 'all')
-    ? policies.filter(p => p.status === 'paid')
-    : [];
+  // Create a map of policyId to payment status for approved & paid/unpaid filters
+  const paymentStatusMap = {};
+  policies.forEach(p => {
+    const payment = policies.find(pol => pol.id === p.id)?.premiumPayment;
+    if (payment) {
+      paymentStatusMap[p.id] = payment.status; // 'PAID' or 'UNPAID'
+    }
+  });
+
+  const filteredPolicies = (() => {
+    if (filterStatus === 'paid' || filterStatus === 'all') {
+      return policies.filter(p => p.status === 'paid');
+    }
+    return [];
+  })();
 
   const stats = {
     totalApps: applications.length,
@@ -140,10 +162,11 @@ export default function Dashboard() {
           {unpaidPolicies.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {unpaidPolicies.map(policy => {
-                const amount = policy.premiumPayment?.finalAmount || policy.premium;
-                const basePremium = policy.premiumPayment?.basePremium || Math.round(policy.premium / 1.18);
-                const taxAmount = policy.premiumPayment?.taxAmount || Math.round(policy.premium * 0.18);
-                
+                // Use premium payment record as source of truth
+                const basePremium = policy.premiumPayment?.basePremium || policy.premium || 0;
+                const taxAmount = policy.premiumPayment?.taxAmount || Math.round(basePremium * 0.18);
+                const amount = policy.premiumPayment?.finalAmount || (basePremium + taxAmount);
+
                 return (
                   <div key={policy.id} className="bg-gradient-to-br from-amber-50 to-white p-4 rounded-lg border border-amber-200 hover:border-amber-300 hover:shadow-md transition-all duration-300">
                     <div className="flex justify-between items-start gap-3 mb-3">
@@ -185,24 +208,24 @@ export default function Dashboard() {
       </div>
 
       <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-300">
-        <div className="bg-gradient-to-r from-slate-50 to-slate-100 px-5 sm:px-6 py-4 border-b border-slate-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+        <div className="bg-gradient-to-r from-slate-50 to-slate-100 px-5 sm:px-6 py-4 border-b border-slate-200">
           <h2 className="font-bold text-slate-900 text-lg">Recent Applications & Policies</h2>
-          <div className="flex items-center gap-3 w-full sm:w-auto">
-            <label className="text-xs font-semibold text-slate-600 whitespace-nowrap">Filter:</label>
-            <select 
+        </div>
+        <div className="p-5 sm:p-6 overflow-x-auto">
+          <div className="mb-4 flex items-center gap-3">
+            <label className="text-xs font-semibold text-slate-600 whitespace-nowrap">Filter by:</label>
+            <select
               value={filterStatus}
               onChange={(e) => setFilterStatus(e.target.value)}
               className="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all duration-200"
             >
-              <option value="all">All Status</option>
-              <option value="approved">Approved</option>
+              <option value="all">All</option>
+              <option value="approved-unpaid">Approved & Unpaid</option>
+              <option value="approved-paid">Approved & Paid</option>
               <option value="pending">Pending</option>
-              <option value="paid">Paid</option>
               <option value="rejected">Rejected</option>
             </select>
           </div>
-        </div>
-        <div className="p-5 sm:p-6 overflow-x-auto">
           {filterStatus === 'paid' ? (
             // Display only paid policies
             filteredPolicies.length === 0 ? (
@@ -217,7 +240,8 @@ export default function Dashboard() {
                       <th className="px-5 sm:px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Product</th>
                       <th className="hidden sm:table-cell px-5 sm:px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Policy ID</th>
                       <th className="px-5 sm:px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Status</th>
-                      <th className="hidden md:table-cell px-5 sm:px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Premium</th>
+                      <th className="hidden md:table-cell px-5 sm:px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Base Premium</th>
+                      <th className="hidden md:table-cell px-5 sm:px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Total Paid</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -230,13 +254,85 @@ export default function Dashboard() {
                             Paid
                           </span>
                         </td>
-                        <td className="hidden md:table-cell px-5 sm:px-6 py-4 text-slate-900 font-semibold">₹{typeof policy.premium === 'object' ? policy.premium.finalPremium : policy.premium}</td>
+                        <td className="hidden md:table-cell px-5 sm:px-6 py-4 text-slate-900 font-semibold">
+                          ₹{(policy.premiumPayment?.basePremium || policy.premium || 0).toLocaleString()}
+                        </td>
+                        <td className="hidden md:table-cell px-5 sm:px-6 py-4 text-slate-900 font-semibold text-emerald-600">
+                          ₹{(policy.premiumPayment?.finalAmount || policy.premium || 0).toLocaleString()}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
             )
+          ) : (filterStatus === 'approved-unpaid' || filterStatus === 'approved-paid') ? (
+            // Display Approved & Unpaid or Approved & Paid based on filter
+            (() => {
+              const filteredByPaymentStatus = applications.filter(app => {
+                if (app.status !== 'approved') return false;
+
+                // Find if this application has any policy with payment record
+                const hasPayment = policies.some(p => p.id?.includes(String(app.id)) || p.applicationId === app.id);
+
+                if (filterStatus === 'approved-unpaid') {
+                  // Show approved apps with UNPAID premium payments
+                  return policies.some(p => {
+                    const payment = p.premiumPayment;
+                    return (p.id?.includes(String(app.id)) || p.applicationId === app.id) && payment?.status === 'UNPAID';
+                  });
+                } else {
+                  // Show approved apps with PAID premium payments
+                  return policies.some(p => {
+                    const payment = p.premiumPayment;
+                    return (p.id?.includes(String(app.id)) || p.applicationId === app.id) && payment?.status === 'PAID';
+                  });
+                }
+              });
+
+              return filteredByPaymentStatus.length === 0 ? (
+                <div className="text-center py-8">
+                  <p className="text-slate-500 font-medium">No applications found</p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto -mx-5 sm:-mx-6">
+                  <table className="w-full">
+                    <thead>
+                      <tr className="border-b border-slate-200 bg-slate-50">
+                        <th className="px-5 sm:px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Product</th>
+                        <th className="hidden sm:table-cell px-5 sm:px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Applied Date</th>
+                        <th className="px-5 sm:px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Payment Status</th>
+                        <th className="hidden md:table-cell px-5 sm:px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Base Premium</th>
+                        <th className="hidden md:table-cell px-5 sm:px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Total Amount</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredByPaymentStatus.slice(0, 10).map(app => {
+                        const statusBadge = filterStatus === 'approved-unpaid'
+                          ? <span className="bg-amber-100 text-amber-800 text-xs font-bold px-3 py-1 rounded-full">Unpaid</span>
+                          : <span className="bg-emerald-100 text-emerald-800 text-xs font-bold px-3 py-1 rounded-full">Paid</span>;
+
+                        return (
+                          <tr key={app.id} className="border-b border-slate-100 hover:bg-slate-50 transition-colors duration-150">
+                            <td className="px-5 sm:px-6 py-4 font-semibold text-slate-900">{app.productType}</td>
+                            <td className="hidden sm:table-cell px-5 sm:px-6 py-4 text-sm text-slate-600">{app.appliedDate}</td>
+                            <td className="px-5 sm:px-6 py-4">
+                              {statusBadge}
+                            </td>
+                            <td className="hidden md:table-cell px-5 sm:px-6 py-4 text-slate-900 font-semibold">
+                              ₹{(app.premiumPayment?.basePremium || app.premium || 0).toLocaleString()}
+                            </td>
+                            <td className="hidden md:table-cell px-5 sm:px-6 py-4 text-slate-900 font-semibold" style={{color: filterStatus === 'approved-paid' ? '#059669' : '#d97706'}}>
+                              ₹{(app.premiumPayment?.finalAmount || app.premium || 0).toLocaleString()}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              );
+            })()
           ) : (
             // Display applications for other filters
             filteredApplications.length === 0 && filteredPolicies.length === 0 ? (
@@ -274,7 +370,9 @@ export default function Dashboard() {
                               {status.label}
                             </span>
                           </td>
-                          <td className="hidden md:table-cell px-5 sm:px-6 py-4 text-slate-900 font-semibold">₹{typeof app.premium === 'object' ? app.premium.finalPremium : app.premium}</td>
+                          <td className="hidden md:table-cell px-5 sm:px-6 py-4 text-slate-900 font-semibold">
+                            ₹{(app.premiumPayment?.basePremium || app.premium || 0).toLocaleString()}
+                          </td>
                         </tr>
                       );
                     })}
@@ -288,7 +386,9 @@ export default function Dashboard() {
                               Paid
                             </span>
                           </td>
-                          <td className="hidden md:table-cell px-5 sm:px-6 py-4 text-slate-900 font-semibold">₹{typeof policy.premium === 'object' ? policy.premium.finalPremium : policy.premium}</td>
+                          <td className="hidden md:table-cell px-5 sm:px-6 py-4 text-slate-900 font-semibold">
+                            ₹{(typeof policy.premium === 'object' ? policy.premium.finalPremium : Math.round(policy.premium * 1.18)).toLocaleString()}
+                          </td>
                         </tr>
                       ))
                     )}

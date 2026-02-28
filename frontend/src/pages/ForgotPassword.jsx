@@ -1,12 +1,9 @@
- 
 import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useNavigate, Link } from 'react-router-dom';
-import { customerAPI } from '../utils/api';
+import { authAPI } from '../utils/api';
 import Header from '../components/common/Header';
 import Footer from '../components/common/Footer';
- 
-const VALID_OTP = '123456';
  
 // Email regex (same approach as Login): pragmatic & reliable
 const emailRegex = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
@@ -21,7 +18,9 @@ export default function ForgotPassword() {
   const [message, setMessage] = useState('');
   const [step, setStep] = useState('email'); // 'email', 'otp', or 'reset'
   const [resetEmail, setResetEmail] = useState('');
- 
+  const [otpPopup, setOtpPopup] = useState({ show: false, otp: '' });
+  const [copied, setCopied] = useState(false);
+
   // Use onChange so errors appear before submit; onBlur triggers per-field
   const emailForm = useForm({
     mode: 'onChange',
@@ -42,41 +41,39 @@ export default function ForgotPassword() {
     setLoading(true);
  
     try {
-      // Verify that the email exists in the database
-      const response = await customerAPI.getAll();
-      const customers = response.data;
-      const customerExists = customers.some(c => c.email === data.email);
- 
-      if (customerExists) {
-        setResetEmail(data.email);
-        setMessage(`OTP sent to ${data.email}. OTP: ${VALID_OTP}`);
-        setTimeout(() => {
-          setStep('otp');
-          setMessage('');
-        }, 2000);
-      } else {
-        setMessage('Email not found in our records');
-      }
+      // Send forgot-password request to Auth service — OTP returned in response
+      const response = await authAPI.forgotPassword(data.email);
+      setResetEmail(data.email);
+      const otp = response.data?.otp || '';
+      setOtpPopup({ show: true, otp });
+      setCopied(false);
+      setStep('otp');
+      setMessage('');
     } catch (err) {
-      setMessage('Failed to send reset email. Please try again.');
+      const errMsg = err.response?.data?.message || err.response?.data?.error || 'Email not found in our records';
+      setMessage(errMsg);
     } finally {
       setLoading(false);
     }
   };
  
-  const onSubmitOtp = (data) => {
-    if (data.otp === VALID_OTP) {
-      setMessage('OTP verified successfully!');
+  const onSubmitOtp = async (data) => {
+    setLoading(true);
+    try {
+      await authAPI.validateForgotPasswordOtp(resetEmail, data.otp);
+      setMessage('OTP verified successfully! Please enter your new password.');
       setTimeout(() => {
         setStep('reset');
         setMessage('');
-        otpForm.reset();
-      }, 1500);
-    } else {
+      }, 800);
+    } catch (err) {
+      const errMsg = err.response?.data?.message || err.response?.data?.error || 'Invalid or expired OTP.';
       otpForm.setError('otp', {
         type: 'manual',
-        message: 'Invalid OTP. Please try again.'
+        message: errMsg,
       });
+    } finally {
+      setLoading(false);
     }
   };
  
@@ -92,29 +89,20 @@ export default function ForgotPassword() {
  
     setLoading(true);
     try {
-      // Get all customers to find the one with matching email
-      const response = await customerAPI.getAll();
-      const customers = response.data;
-      const customer = customers.find(c => c.email === resetEmail);
- 
-      if (!customer) {
-        setMessage('Customer not found. Please try again.');
-        return;
-      }
- 
-      // Update the customer with new password
-      await customerAPI.update(customer.id, {
-        ...customer,
-        password: data.newPassword
-      });
- 
+      // Get OTP value from the form data stored during OTP step
+      const otp = otpForm.getValues('otp');
+
+      // Reset password via Auth service (verifies OTP server-side)
+      await authAPI.resetPassword(resetEmail, otp, data.newPassword);
+
       setMessage('Password reset successful! Redirecting to login...');
       setTimeout(() => {
         navigate('/login');
       }, 2000);
     } catch (err) {
       console.error('Password reset error:', err);
-      setMessage('Failed to reset password. Please try again.');
+      const errMsg = err.response?.data?.message || err.response?.data?.error || 'Failed to reset password. Please try again.';
+      setMessage(errMsg);
     } finally {
       setLoading(false);
     }
@@ -129,9 +117,9 @@ export default function ForgotPassword() {
             <h1 className="text-3xl font-bold text-center mb-2">Reset Password</h1>
             <p className="text-center text-gray-600 text-sm mb-8">
               {step === 'email'
-                ? 'Enter your email to receive an OTP'
+                ? 'Enter your email to get an OTP'
                 : step === 'otp'
-                ? 'Enter the OTP sent to your email'
+                ? 'Enter the OTP shown in the popup'
                 : 'Create your new password'}
             </p>
  
@@ -219,7 +207,7 @@ export default function ForgotPassword() {
                       {otpForm.formState.errors.otp.message}
                     </p>
                   )}
-                  <p className="text-xs text-gray-500 mt-2">Test OTP: {VALID_OTP}</p>
+                  <p className="text-xs text-gray-500 mt-2">Copy the OTP from the popup above</p>
                 </div>
  
                 <button
@@ -305,11 +293,45 @@ export default function ForgotPassword() {
             </div>
           </div>
         </div>
+        {/* OTP POPUP MODAL */}
+        {otpPopup.show && (
+          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+            <div className="bg-white rounded-xl shadow-2xl p-6 sm:p-8 max-w-sm w-full mx-4">
+              <div className="text-center">
+                <div className="w-14 h-14 rounded-full bg-indigo-100 flex items-center justify-center mx-auto mb-4">
+                  <svg className="w-7 h-7 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                  </svg>
+                </div>
+                <h3 className="text-lg font-bold text-slate-900 mb-2">Your OTP Code</h3>
+                <p className="text-sm text-slate-500 mb-4">Copy this OTP and paste it in the verification field</p>
+                <div className="bg-slate-100 rounded-lg px-4 py-3 mb-4">
+                  <span className="text-2xl font-bold tracking-widest text-indigo-700">{otpPopup.otp}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard.writeText(otpPopup.otp);
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 2000);
+                  }}
+                  className="w-full px-4 py-2.5 rounded-lg bg-indigo-600 text-white font-semibold text-sm hover:bg-indigo-700 transition-all duration-200 mb-2"
+                >
+                  {copied ? '✓ Copied!' : 'Copy OTP'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOtpPopup({ show: false, otp: '' })}
+                  className="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-slate-700 font-semibold text-sm hover:bg-slate-50 transition-all duration-200"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </main>
       <Footer />
     </div>
   );
 }
- 
- 
- 

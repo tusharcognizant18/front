@@ -18,12 +18,18 @@ export const useApplicationReviewLogic = (setApplications) => {
         exclusions: []
       }, app.customerId);
 
-      await underwritingDecisionAPI.create(decision);
+      await underwritingDecisionAPI.create({
+        ...decision,
+        applicationId: app.id,
+        riskScore: app.riskScore,
+      });
 
       const finalPremium = premiumAdjustments[app.id] || app.premium || 1500;
 
+      // basePremium should be the final approved premium (before tax)
+      // NOT a hardcoded value - this was causing confusion with payment amounts
       const premiumBreakdown = {
-        basePremium: 1500,
+        basePremium: finalPremium,
         riskFactor: app.riskScore > 70 ? 1.5 : app.riskScore > 40 ? 1.0 : 0.8,
         coverageMultiplier: 1.0,
         finalPremium: finalPremium
@@ -68,7 +74,11 @@ export const useApplicationReviewLogic = (setApplications) => {
         exclusions: []
       }, app.customerId);
 
-      await underwritingDecisionAPI.create(decision);
+      await underwritingDecisionAPI.create({
+        ...decision,
+        applicationId: app.id,
+        riskScore: app.riskScore,
+      });
 
       await applicationAPI.updateStatus(app.id, 'rejected');
       setApplications(prev => prev.map(a => a.id === app.id ? { ...a, status: 'rejected' } : a));

@@ -25,24 +25,33 @@ export const getApplicableRule = (riskScore, rules) => {
   return rules.find(rule => riskScore >= rule.scoreMin && riskScore <= rule.scoreMax);
 };
 
-// Calculate suggested premium based on risk score
-export const calculateSuggestedPremium = (riskScore, rules) => {
-  const basePremium = 1500;
+// Calculate suggested premium based on risk score and application data
+// app: application object (may contain premium field)
+// rules: underwriting rules array
+// basePremium: optional base premium (defaults to 5000 as per ApplicationForm)
+export const calculateSuggestedPremium = (riskScore, rules, app, basePremium = 5000) => {
+  // Use provided base premium or default to 5000
+  const base = basePremium || 5000;
+
+  // If app has premium already, use it as reference
+  const appPremium = app?.premium ? Number(app.premium) : null;
+
   const rule = getApplicableRule(riskScore, rules);
   
   if (!rule) {
-    if (riskScore > 70) return Math.round(basePremium * 1.5);
-    if (riskScore > 40) return basePremium;
-    return Math.round(basePremium * 0.9);
+    // No specific rule found, apply default adjustments
+    if (riskScore > 70) return Math.round(base * 1.5);
+    if (riskScore > 40) return base;
+    return Math.round(base * 0.9);
   }
 
   const premiumStr = rule.premium;
   const match = premiumStr.match(/([+-]?\d+(?:\.\d+)?)/);
   if (match && premiumStr.includes('%')) {
     const percentage = parseInt(match[1]) / 100;
-    return Math.round(basePremium * (1 + percentage));
+    return Math.round(base * (1 + percentage));
   }
-  return basePremium;
+  return base;
 };
 
 // Check if application is auto-approvable

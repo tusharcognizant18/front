@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../hooks/useAuth';
-import { customerAPI } from '../../utils/api';
+import { authAPI } from '../../utils/api';
 
 export default function CustomerSettings() {
   const { user, logout } = useAuth();
@@ -83,33 +83,10 @@ export default function CustomerSettings() {
     setPasswordLoading(true);
     setPasswordErrors({});
     try {
-      // Verify current password by attempting to login
-      const loginResponse = await customerAPI.login(user.email, passwordData.currentPassword);
-      
-      if (!loginResponse.data || loginResponse.data.length === 0) {
-        setPasswordErrors({ currentPassword: 'Current password is incorrect' });
-        setPasswordLoading(false);
-        return;
-      }
+      // Use Auth service change-password endpoint
+      // It verifies current password and sets the new one in a single call
+      await authAPI.changePassword(user.email, passwordData.currentPassword, passwordData.newPassword);
 
-      // Verify new password and confirm password match (double check)
-      if (passwordData.newPassword !== passwordData.confirmPassword) {
-        setPasswordErrors({ confirmPassword: 'New password and confirm password must match' });
-        setPasswordLoading(false);
-        return;
-      }
-
-      // Verify new password is different from current password
-      if (passwordData.currentPassword === passwordData.newPassword) {
-        setPasswordErrors({ newPassword: 'New password must be different from current password' });
-        setPasswordLoading(false);
-        return;
-      }
-
-      // Update password in the customer record while preserving all other fields
-      const updatedUser = { ...user, password: passwordData.newPassword };
-      await customerAPI.update(user.id, updatedUser);
-      
       // Clear errors before showing success
       setPasswordErrors({});
 
@@ -127,7 +104,7 @@ export default function CustomerSettings() {
       }, 2000);
     } catch (err) {
       console.error('Password update error:', err);
-      if (err.response?.status === 404) {
+      if (err.response?.status === 401) {
         setPasswordErrors({ currentPassword: 'Current password is incorrect' });
       } else {
         setPasswordErrors({ form: 'Error updating password. Please try again.' });

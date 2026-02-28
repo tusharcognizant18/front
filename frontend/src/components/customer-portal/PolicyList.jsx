@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
@@ -69,8 +68,16 @@ export default function PolicyList() {
           <div class="pdf-section">
             <div class="pdf-section-title">Coverage & Premium Details</div>
             <div class="pdf-row">
-              <div class="pdf-label">Annual Premium:</div>
-              <div class="pdf-value">₹${getPremiumValue(policy.premium)}</div>
+              <div class="pdf-label">Base Premium:</div>
+              <div class="pdf-value">₹${(policy.premiumPayment?.basePremium || policy.premium || 0).toLocaleString()}</div>
+            </div>
+            <div class="pdf-row">
+              <div class="pdf-label">Tax (18%):</div>
+              <div class="pdf-value">₹${(policy.premiumPayment?.taxAmount || 0).toLocaleString()}</div>
+            </div>
+            <div class="pdf-row">
+              <div class="pdf-label">Total Premium to Pay:</div>
+              <div class="pdf-value" style="font-weight: bold; color: #059669;">₹${(policy.premiumPayment?.finalAmount || policy.premium || 0).toLocaleString()}</div>
             </div>
             <div class="pdf-row">
               <div class="pdf-label">Policy Start Date:</div>
@@ -139,8 +146,38 @@ export default function PolicyList() {
     setActivePaymentPolicy(null);
   };
 
-  const handlePayNow = (policy) => {
-    navigate('/customer/payment', { state: { policy } });
+  const handlePayNow = async (policy) => {
+    try {
+      // If we already have a premium payment record attached, use it
+      if (policy.premiumPayment?.id) {
+        navigate('/customer/payment', { state: { policy, premiumPayment: policy.premiumPayment } });
+        return;
+      }
+
+      // Otherwise, create one on-demand (fallback for older policies/data)
+      // IMPORTANT: basePremium is the underwriter-approved premium (before tax)
+      const dueDate = policy.startDate || new Date().toISOString().split('T')[0];
+      const basePremium = Number(policy.basePremium || policy.premium || 0);
+      const taxAmount = Math.round(basePremium * 0.18);
+      const finalAmount = basePremium + taxAmount;
+
+      const createRes = await premiumPaymentAPI.create({
+        policyId: policy.id,
+        customerId: user.id,
+        amount: basePremium,
+        basePremium,
+        taxAmount,
+        finalAmount,
+        status: 'UNPAID',
+        dueDate,
+      });
+
+      const createdPayment = createRes.data;
+      navigate('/customer/payment', { state: { policy, premiumPayment: createdPayment } });
+    } catch (err) {
+      console.error('Failed to start payment:', err);
+      alert('Unable to start payment. Please try again.');
+    }
   };
 
   useEffect(() => {
@@ -247,10 +284,14 @@ export default function PolicyList() {
                     <p className="text-xs font-semibold text-slate-600 uppercase tracking-wider">Policy ID</p>
                     <p className="font-mono text-sm font-semibold text-slate-900 mt-1">{policy.id}</p>
                   </div>
-                  <div className="flex flex-wrap gap-3">
+                  <div className="flex flex-wrap gap-4">
                     <div className="text-right">
-                      <p className="text-xs font-semibold text-slate-600 uppercase tracking-wider">Premium</p>
-                      <p className="text-lg font-bold text-indigo-600 mt-1">₹{getPremiumValue(policy.premium)}</p>
+                      <p className="text-xs font-semibold text-slate-600 uppercase tracking-wider">Base Premium</p>
+                      <p className="text-lg font-bold text-indigo-600 mt-1">₹{(policy.premiumPayment?.basePremium || policy.premium || 0).toLocaleString()}</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-xs font-semibold text-slate-600 uppercase tracking-wider">Total Paid</p>
+                      <p className="text-lg font-bold text-emerald-600 mt-1">₹{(policy.premiumPayment?.finalAmount || policy.premium || 0).toLocaleString()}</p>
                     </div>
                     {(policy.displayStatus || policy.status) === 'paid' ? (
                       <div className="px-3 py-2 bg-emerald-100 rounded-full border border-emerald-300">

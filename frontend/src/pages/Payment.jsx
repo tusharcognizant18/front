@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { premiumPaymentAPI } from '../utils/api';
 
@@ -13,6 +13,57 @@ export default function Payment() {
   const [formData, setFormData] = useState({});
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState(false);
+
+  // --- Resolved premium payment record (fetched / created if needed) ---
+  const [resolvedPayment, setResolvedPayment] = useState(location.state?.premiumPayment || null);
+  const [loadingPayment, setLoadingPayment] = useState(!location.state?.premiumPayment);
+
+  // On mount: if premiumPayment wasn't passed via navigation, fetch or create it
+  useEffect(() => {
+    if (resolvedPayment?.id || !policy) return; // already have it or no policy
+
+    const resolve = async () => {
+      setLoadingPayment(true);
+      try {
+        // 1) Try to fetch existing payment for this policy
+        const res = await premiumPaymentAPI.getByPolicyId(policy.id);
+        if (res.data?.id) {
+          setResolvedPayment(res.data);
+          setLoadingPayment(false);
+          return;
+        }
+      } catch (_) {
+        // 404 or error — no existing record, will create below
+      }
+      try {
+        // 2) Create a new UNPAID payment record
+        // IMPORTANT: basePremium is the underwriter-approved premium (before tax)
+        const basePremium = Number(policy.basePremium || policy.premium || 0);
+        const taxAmount = Math.round(basePremium * 0.18);
+        const finalAmount = basePremium + taxAmount;
+        const dueDate = policy.startDate || new Date().toISOString().split('T')[0];
+
+        const createRes = await premiumPaymentAPI.create({
+          policyId: policy.id,
+          customerId: policy.customerId,
+          amount: basePremium,
+          basePremium,
+          taxAmount,
+          finalAmount,
+          status: 'UNPAID',
+          dueDate,
+        });
+        setResolvedPayment(createRes.data);
+      } catch (err) {
+        console.error('Failed to resolve payment record:', err);
+        setError('Unable to prepare payment. Please go back and try again.');
+      } finally {
+        setLoadingPayment(false);
+      }
+    };
+    resolve();
+  }, [policy]);
 
   if (!policy) {
     return (
@@ -90,28 +141,42 @@ export default function Payment() {
     if (processing) return;
     setProcessing(true);
     try {
-      // Get the premium payment record - this is what we actually pay
-      const premiumPayment = location.state?.premiumPayment;
-      
-      if (!premiumPayment?.id) {
-        throw new Error('No premium payment record found');
+      if (!resolvedPayment?.id) {
+        throw new Error('Payment record not ready. Please wait or go back and retry.');
       }
-      
-      console.log('Paying premium payment:', premiumPayment.id);
-      
-      // Update ONLY the premium payment status to PAID
-      await premiumPaymentAPI.update(premiumPayment.id, {
-        ...premiumPayment,
+
+      // Backend expects an offset timestamp (ends with 'Z' for UTC)
+      const paymentDate = new Date().toISOString();
+
+      const paymentDetails = {
+        card: method === 'card' ? (formData.card || '') : '',
+        holder: formData.holder || '',
+        exp: method === 'card' ? (formData.exp || '') : '',
+        cvv: method === 'card' ? (formData.cvv || '') : '',
+        upi: method === 'upi' ? (formData.upi || '') : '',
+        upiProvider: method === 'upi' ? (upiProvider || '') : '',
+        account: method === 'bank' ? (formData.account || '') : '',
+        ifsc: method === 'bank' ? (formData.ifsc || '') : '',
+      };
+
+      await premiumPaymentAPI.pay(resolvedPayment.id, {
         status: 'PAID',
-        paymentDate: new Date().toISOString(),
-        paymentMethod: method
+        paymentMethod: method,
+        paymentDate,
+        paymentDetails,
       });
-      
+
       setError('');
-      navigate('/customer/policies', { state: { paymentSuccess: true } });
+      setSuccess(true);
+
+      // Redirect after a short delay so user sees "Payment done"
+      setTimeout(() => {
+        navigate('/customer/policies', { state: { paymentSuccess: true } });
+      }, 1200);
     } catch (err) {
       console.error('Payment error:', err);
-      setError('Payment failed: ' + (err.response?.status || err.message));
+      const msg = err.response?.data?.error || err.response?.data?.message || err.message;
+      setError('Payment failed: ' + msg);
       setProcessing(false);
     }
   };
@@ -127,36 +192,38 @@ export default function Payment() {
 
         {/* Content */}
         <div className="p-5">
+          {/* Loading */}
+          {loadingPayment && (
+            <div className="text-center py-8">
+              <p className="text-gray-600">Preparing payment...</p>
+            </div>
+          )}
+
+          {!loadingPayment && (
+          <>
           {/* Amount */}
           {(() => {
-            const premiumPayment = location.state?.premiumPayment;
-            const finalAmount = premiumPayment?.finalAmount || Math.round(policy.premium * 1.18);
-            const basePremium = premiumPayment?.basePremium || Math.round(policy.premium / 1.18);
-            const taxAmount = premiumPayment?.taxAmount || Math.round(policy.premium * 0.18);
-            
+            // Use premium payment record as source of truth
+            const finalAmount = resolvedPayment?.finalAmount || 0;
+            const basePremium = resolvedPayment?.basePremium || 0;
+            const taxAmount = resolvedPayment?.taxAmount || 0;
+
             return (
               <div className="bg-blue-50 p-3 rounded mb-5 border border-blue-200">
-                {premiumPayment ? (
-                  <>
-                    <p className="text-xs text-gray-600">Base Premium</p>
-                    <p className="text-sm font-semibold text-gray-700">₹{basePremium.toLocaleString()}</p>
-                    <p className="text-xs text-gray-600 mt-1">Tax (18%)</p>
-                    <p className="text-sm font-semibold text-gray-700">₹{taxAmount.toLocaleString()}</p>
-                    <p className="text-xs text-gray-600 mt-2 font-bold">Amount to Pay</p>
-                    <p className="text-2xl font-bold text-blue-600">₹{finalAmount.toLocaleString()}</p>
-                  </>
-                ) : (
-                  <>
-                    <p className="text-xs text-gray-600">Amount to Pay</p>
-                    <p className="text-2xl font-bold text-blue-600">₹{finalAmount.toLocaleString()}</p>
-                  </>
-                )}
+                <p className="text-xs text-gray-600">Base Premium</p>
+                <p className="text-sm font-semibold text-gray-700">₹{basePremium.toLocaleString()}</p>
+                <p className="text-xs text-gray-600 mt-1">Tax (18%)</p>
+                <p className="text-sm font-semibold text-gray-700">₹{taxAmount.toLocaleString()}</p>
+                <p className="text-xs text-gray-600 mt-2 font-bold">Amount to Pay</p>
+                <p className="text-2xl font-bold text-blue-600">₹{finalAmount.toLocaleString()}</p>
               </div>
             );
           })()}
 
           {/* Error */}
           {error && <div className="mb-4 p-3 bg-red-50 border-l-4 border-red-500 text-red-700 text-sm rounded">{error}</div>}
+          {/* Success */}
+          {success && <div className="mb-4 p-3 bg-green-50 border-l-4 border-green-500 text-green-700 text-sm rounded">Payment done</div>}
 
           {/* Payment Method */}
           {step === 'method' && (
@@ -247,6 +314,8 @@ export default function Payment() {
               </div>
             </div>
           )}
+        </>
+        )}
         </div>
 
         {/* Footer */}
@@ -261,11 +330,11 @@ export default function Payment() {
               </button>
               <button 
                 onClick={handlePay} 
-                disabled={processing || !isFormValid()} 
+                disabled={processing || !isFormValid() || loadingPayment}
                 className="flex-1 px-3 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed font-bold transition"
                 title={!isFormValid() ? "Please fill all required fields" : ""}
               >
-                {processing ? 'Processing...' : `Pay ₹${policy.premium}`}
+                {processing ? 'Processing...' : `Pay ₹${(resolvedPayment?.finalAmount || 0).toLocaleString()}`}
               </button>
             </>
           )}

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { customerAPI } from '../../utils/api';
+import { authAPI } from '../../utils/api';
 import { formatDate } from '../../utils/helpers';
 
 export default function UserManagement() {
@@ -10,8 +10,9 @@ export default function UserManagement() {
   useEffect(() => {
     const loadCustomers = async () => {
       try {
-        const response = await customerAPI.getAll();
-        const data = response.data || [];
+        // Fetch all users from Auth service, then filter to CUSTOMER role
+        const response = await authAPI.getAllUsers();
+        const data = (response.data || []).filter(u => u.role === 'CUSTOMER');
         setCustomers(data);
       } catch (err) {
         console.error('Failed to load customers:', err);

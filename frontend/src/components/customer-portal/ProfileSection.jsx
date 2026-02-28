@@ -36,6 +36,36 @@ export default function ProfileSection() {
     fetchRiskData();
   }, [user?.id]);
 
+  // Load merged profile (Auth name/email + Customer phone/dob) via Feign-backed endpoint
+  useEffect(() => {
+    const loadProfile = async () => {
+      if (!user?.id) return;
+      try {
+        const res = await customerAPI.getProfile(user.id);
+        const profile = res.data;
+        if (profile) {
+          const merged = {
+            ...user,
+            name: profile.name || user.name,
+            email: profile.email || user.email,
+            phone: profile.phone || user.phone || '',
+            dob: profile.dob || user.dob || '',
+          };
+          updateUser(merged);
+          setFormData({
+            name: merged.name || '',
+            email: merged.email || '',
+            phone: merged.phone || '',
+            dob: merged.dob || '',
+          });
+        }
+      } catch (err) {
+        console.error("Failed to load profile", err);
+      }
+    };
+    loadProfile();
+  }, [user?.id]);
+
   // Validation functions
   const validateName = (value) => {
     if (!value) return 'Full name is required';
@@ -81,31 +111,35 @@ export default function ProfileSection() {
   };
 
   const isFormValid = () => {
-    const nameError = validateName(formData.name);
     const phoneError = validatePhone(formData.phone);
-    const emailError = validateEmail(formData.email);
     const dobError = !formData.dob;
-    return !nameError && !phoneError && !emailError && !dobError;
+    return !phoneError && !dobError;
   };
 
   const handleSave = async (e) => {
     e.preventDefault();
     try {
-      // Merge updated fields with all existing user data to preserve password and other fields
-      const updateData = {
-        ...user,
-        name: formData.name,
-        email: formData.email,
+      // Only phone and dob are stored in Customer Service
+      const customerData = {
         phone: formData.phone,
         dob: formData.dob
       };
-      await customerAPI.update(user.id, updateData);
-      updateUser(updateData);
+
+      console.log('Saving profile for user.id:', user.id, 'data:', customerData);
+      await customerAPI.update(user.id, customerData);
+
+      // Update local user state with all displayed fields
+      updateUser({ ...user, phone: formData.phone, dob: formData.dob });
       setEditMode(false);
       setErrors({});
       alert('Profile updated successfully!');
     } catch (err) {
-      alert('Failed to save profile');
+      console.error('Profile save error:', err);
+      console.error('Response status:', err.response?.status);
+      console.error('Response data:', err.response?.data);
+      console.error('Request URL:', err.config?.url);
+      console.error('Request method:', err.config?.method);
+      alert('Failed to save profile: ' + (err.response?.data?.message || err.message));
     }
   };
 
@@ -157,13 +191,10 @@ export default function ProfileSection() {
                       type="text"
                       name="name"
                       value={formData.name}
-                      onChange={handleChange}
-                      maxLength="15"
-                      className={`w-full px-4 py-2.5 rounded-lg border text-sm transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 ${
-                        errors.name ? 'border-red-300 bg-red-50' : 'border-slate-200 bg-white hover:border-slate-300'
-                      }`}
+                      disabled
+                      className="w-full px-4 py-2.5 rounded-lg border text-sm bg-slate-100 cursor-not-allowed border-slate-300"
                     />
-                    {errors.name && <p className="text-red-600 text-xs mt-2 font-medium">{errors.name}</p>}
+                    <p className="text-slate-500 text-xs mt-1">Name is managed by your account settings</p>
                   </div>
 
                   <div>
@@ -172,12 +203,10 @@ export default function ProfileSection() {
                       type="email"
                       name="email"
                       value={formData.email}
-                      onChange={handleChange}
-                      className={`w-full px-4 py-2.5 rounded-lg border text-sm transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 ${
-                        errors.email ? 'border-red-300 bg-red-50' : 'border-slate-200 bg-white hover:border-slate-300'
-                      }`}
+                      disabled
+                      className="w-full px-4 py-2.5 rounded-lg border text-sm bg-slate-100 cursor-not-allowed border-slate-300"
                     />
-                    {errors.email && <p className="text-red-600 text-xs mt-2 font-medium">{errors.email}</p>}
+                    <p className="text-slate-500 text-xs mt-1">Email is managed by your account settings</p>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-5">

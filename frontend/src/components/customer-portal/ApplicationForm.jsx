@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { applicationAPI, riskAssessmentAPI } from '../../utils/api';
-import { calculateRiskScore, calculatePremium, createRiskAssessment, calculateAge } from '../../utils/riskEngine';
+import { calculateRiskScore, createRiskAssessment, calculateAge } from '../../utils/riskEngine';
 import PersonalDetailsStep from './application-steps/PersonalDetailsStep';
 import InsuranceSelectionStep from './application-steps/InsuranceSelectionStep';
 import HealthDetailsStep from './application-steps/HealthDetailsStep';
@@ -222,10 +222,6 @@ export default function ApplicationForm() {
       // Calculate risk score - calculateRiskScore expects (applicationData, customerData)
       const riskScoreResult = calculateRiskScore({ ...formData, productType: formData.insuranceType }, customerData);
       const riskScore = riskScoreResult.score || riskScoreResult;
-      
-      // Calculate premium - it returns an object with finalPremium
-      const premiumResult = calculatePremium(5000, riskScore, formData.coverage); // Base premium of 5000
-      const premium = premiumResult.finalPremium || premiumResult;
 
       // Filter application data based on insurance type - ONLY SAVE RELEVANT FIELDS
       let filteredData = {
@@ -242,8 +238,8 @@ export default function ApplicationForm() {
         customerId: user.id,
         status: 'pending',
         riskScore: riskScore,
-        premium: premium,
-        appliedDate: new Date().toISOString(),
+        premium: null, // Premium will be calculated by backend when underwriter approves
+        appliedDate: new Date().toISOString().split('T')[0],
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString()
       };
@@ -298,16 +294,34 @@ export default function ApplicationForm() {
       console.log('Submitting application:', applicationData);
 
       // Create application in database
-      const application = await applicationAPI.create(applicationData);
+      const applicationResponse = await applicationAPI.create(applicationData);
+      const applicationId = applicationResponse.data?.id || applicationResponse.id;
       
-      console.log('Application created:', application);
+      if (!applicationId) {
+        throw new Error('Failed to create application - no ID returned');
+      }
+      
+      console.log('Application created with ID:', applicationId);
 
-      // Create risk assessment
-      const riskAssessment = createRiskAssessment({ ...formData, age, productType: formData.insuranceType }, riskScore);
+      // Create risk assessment with the correct application ID
+      // createRiskAssessment expects (applicationData, customerData) where customerData has .id
+      const riskAssessment = createRiskAssessment(
+        { ...formData, id: applicationId, age, productType: formData.insuranceType },
+        customerData   // customerData already has { id: user.id, ... }
+      );
       await riskAssessmentAPI.create({
-        applicationId: application.data.id || application.data.id,
-        ...riskAssessment,
-        createdAt: new Date().toISOString()
+        applicationId: applicationId,
+        customerId: user.id,
+        assessmentType: formData.insuranceType || 'GENERAL',
+        applicationData: {
+          ...formData,
+          id: applicationId,
+          applicationId: applicationId,
+          customerId: user.id,
+          age: age,
+          insuranceType: formData.insuranceType,
+          productType: formData.insuranceType,
+        }
       });
 
       setSuccess(true);

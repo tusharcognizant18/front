@@ -1,43 +1,72 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
+import { uploadDocument, isSupabaseConfigured } from '../../../utils/supabaseStorage';
 
 export default function DocumentUploadStep({ formData, setFormData, errors }) {
   const fileInputRef = useRef(null);
+  const [uploading, setUploading] = useState(false);
 
   const allowedFormats = ['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png'];
 
-  const handleFileSelect = (e) => {
+  const handleFileSelect = async (e) => {
     const files = Array.from(e.target.files || []);
-    
-    files.forEach(file => {
+    if (files.length === 0) return;
+
+    setUploading(true);
+
+    for (const file of files) {
       const fileExtension = file.name.split('.').pop().toLowerCase();
       
       if (!allowedFormats.includes(fileExtension)) {
         alert(`File format .${fileExtension} not supported. Please upload PDF, DOC, DOCX, JPG, JPEG, or PNG.`);
-        return;
+        continue;
       }
 
-      if (file.size > 5 * 1024 * 1024) { // 5MB limit
+      if (file.size > 5 * 1024 * 1024) {
         alert('File size exceeds 5MB limit');
-        return;
+        continue;
       }
 
-      // Read file and add to documents
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const newDocument = {
-          name: file.name,
-          size: file.size,
-          type: file.type,
-          content: event.target.result // Base64 encoded
-        };
+      try {
+        let newDocument;
+
+        if (isSupabaseConfigured()) {
+          // Upload to Supabase Storage
+          const folder = `applications/${formData.customerId || 'unknown'}`;
+          const result = await uploadDocument(file, folder);
+          newDocument = {
+            name: result.name,
+            size: result.size,
+            type: result.type,
+            url: result.url,
+            path: result.path,
+            content: result.url, // For backward compatibility with underwriter review
+          };
+        } else {
+          // Fallback: store as base64 (for dev without Supabase)
+          const base64 = await new Promise((resolve) => {
+            const reader = new FileReader();
+            reader.onload = (event) => resolve(event.target.result);
+            reader.readAsDataURL(file);
+          });
+          newDocument = {
+            name: file.name,
+            size: file.size,
+            type: file.type,
+            content: base64,
+          };
+        }
 
         setFormData(prev => ({
           ...prev,
           documents: [...prev.documents, newDocument]
         }));
-      };
-      reader.readAsDataURL(file);
-    });
+      } catch (err) {
+        console.error('Upload failed:', err);
+        alert(`Failed to upload ${file.name}: ${err.message}`);
+      }
+    }
+
+    setUploading(false);
 
     // Reset input
     if (fileInputRef.current) {
@@ -74,7 +103,7 @@ export default function DocumentUploadStep({ formData, setFormData, errors }) {
       </div>
 
       <div className="border-2 border-dashed border-slate-300 rounded-lg p-8 text-center hover:border-indigo-400 hover:bg-indigo-50/30 transition cursor-pointer bg-slate-50"
-           onClick={() => fileInputRef.current?.click()}>
+           onClick={() => !uploading && fileInputRef.current?.click()}>
         <input
           ref={fileInputRef}
           type="file"
@@ -82,12 +111,23 @@ export default function DocumentUploadStep({ formData, setFormData, errors }) {
           onChange={handleFileSelect}
           accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
           className="hidden"
+          disabled={uploading}
         />
-        <svg className="w-12 h-12 text-slate-400 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-        </svg>
-        <p className="font-semibold text-slate-900">Click to upload documents</p>
-        <p className="text-sm text-slate-600 mt-2">or drag and drop your files here</p>
+        {uploading ? (
+          <>
+            <div className="w-12 h-12 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin mx-auto mb-3"></div>
+            <p className="font-semibold text-indigo-600">Uploading documents...</p>
+            <p className="text-sm text-slate-600 mt-2">Please wait while files are being uploaded</p>
+          </>
+        ) : (
+          <>
+            <svg className="w-12 h-12 text-slate-400 mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+            </svg>
+            <p className="font-semibold text-slate-900">Click to upload documents</p>
+            <p className="text-sm text-slate-600 mt-2">or drag and drop your files here</p>
+          </>
+        )}
       </div>
 
       {errors.documents && <p className="text-red-600 text-sm mt-2 font-medium">{errors.documents}</p>}

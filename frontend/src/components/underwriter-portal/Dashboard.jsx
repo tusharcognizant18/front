@@ -18,23 +18,25 @@ export default function UnderwriterDashboard() {
 
   useEffect(() => {
     const loadData = async () => {
+      // Load applications independently
       try {
-        // Load applications
         const appResponse = await applicationAPI.getAll();
         const appData = appResponse.data || [];
         setApplications(appData);
-
-        const newStats = {
+        setStats({
           pending: appData.filter(a => a.status === 'pending').length,
           approved: appData.filter(a => a.status === 'approved').length,
           rejected: appData.filter(a => a.status === 'rejected').length,
           highRisk: appData.filter(a => a.riskScore > 70).length
-        };
-        setStats(newStats);
+        });
+      } catch (err) {
+        console.error('Failed to load applications:', err);
+      }
 
+      // Load rules independently (don't let app failure block rules)
+      try {
         const rulesResponse = await underwriterRulesAPI.getAll();
         const rulesData = rulesResponse.data || [];
-        // Rules come directly as array of rule objects
         if (rulesData.length > 0) {
           const rules = rulesData.map(rule => ({
             score: `${rule.scoreMin}-${rule.scoreMax}`,
@@ -47,10 +49,10 @@ export default function UnderwriterDashboard() {
           setUnderwritingRules(rules);
         }
       } catch (err) {
-        console.error('Failed to load data:', err);
-      } finally {
-        setLoading(false);
+        console.error('Failed to load rules:', err);
       }
+
+      setLoading(false);
     };
     loadData();
   }, []);

@@ -282,24 +282,34 @@ export default function ApplicationReview() {
                                   <span className="text-lg">📎</span>
                                   <div className="min-w-0">
                                     <p className="font-medium text-gray-800 truncate">{doc.name}</p>
-                                    <p className="text-xs text-gray-500">{(doc.size / 1024).toFixed(2)} KB • {doc.type}</p>
+                                    <p className="text-xs text-gray-500">{doc.size ? `${(doc.size / 1024).toFixed(2)} KB • ` : ''}{doc.type}</p>
                                   </div>
                                 </div>
                                 <button 
                                   onClick={() => {
-                                    if (doc.content) {
-                                      try {
-                                        const link = document.createElement('a');
-                                        link.href = doc.content;
-                                        link.download = doc.name;
-                                        document.body.appendChild(link);
-                                        link.click();
-                                        document.body.removeChild(link);
-                                      } catch (err) {
-                                        window.open(doc.content, '_blank');
+                                    // Get the URL or content to open
+                                    const docUrl = doc.url || doc.content;
+                                    if (docUrl) {
+                                      if (docUrl.startsWith('http://') || docUrl.startsWith('https://')) {
+                                        // Supabase URL or any external URL — open in new tab
+                                        window.open(docUrl, '_blank');
+                                      } else if (docUrl.startsWith('data:')) {
+                                        // Base64 data URL — download
+                                        try {
+                                          const link = document.createElement('a');
+                                          link.href = docUrl;
+                                          link.download = doc.name;
+                                          document.body.appendChild(link);
+                                          link.click();
+                                          document.body.removeChild(link);
+                                        } catch (err) {
+                                          window.open(docUrl, '_blank');
+                                        }
+                                      } else {
+                                        window.open(docUrl, '_blank');
                                       }
                                     } else {
-                                      alert(`Document "${doc.name}" was uploaded but the file content is not stored.\n\nPlease ask the customer to re-upload this document or upload a new one. New uploads will have preview support.`);
+                                      alert('Document content is not available.');
                                     }
                                   }}
                                   className="px-3 py-1.5 bg-blue-100 text-blue-700 rounded hover:bg-blue-200 text-xs font-semibold whitespace-nowrap transition">
@@ -339,7 +349,7 @@ export default function ApplicationReview() {
                           </div>
                           <div>
                             <p className="text-xs text-gray-600 font-semibold mb-1">SUGGESTED PREMIUM</p>
-                            <p className="text-2xl font-bold text-emerald-600">₹{calculateSuggestedPremium(app.riskScore, rules)}</p>
+                            <p className="text-2xl font-bold text-emerald-600">₹{calculateSuggestedPremium(app.riskScore, rules, app, 5000)}</p>
                           </div>
                         </div>
                       </div>
@@ -353,7 +363,7 @@ export default function ApplicationReview() {
                             type="number"
                             min="500"
                             max="10000"
-                            value={premiumAdjustments[app.id] || calculateSuggestedPremium(app.riskScore, rules)}
+                            value={premiumAdjustments[app.id] || calculateSuggestedPremium(app.riskScore, rules, app, 5000)}
                             onChange={(e) => setPremiumAdjustments(prev => ({
                               ...prev,
                               [app.id]: parseInt(e.target.value) || 0
@@ -364,7 +374,7 @@ export default function ApplicationReview() {
                           <button
                             onClick={() => setPremiumAdjustments(prev => ({
                               ...prev,
-                              [app.id]: calculateSuggestedPremium(app.riskScore, rules)
+                              [app.id]: calculateSuggestedPremium(app.riskScore, rules, app, 5000)
                             }))}
                             className="px-4 py-2 bg-blue-100 text-blue-700 rounded-lg font-semibold hover:bg-blue-200"
                           >
@@ -385,7 +395,7 @@ export default function ApplicationReview() {
                           disabled={savingId === app.id || !premiumAdjustments[app.id]}
                           className="btn-success disabled:opacity-50"
                         >
-                          {savingId === app.id ? 'Processing...' : `Approve & Generate Policy (₹${premiumAdjustments[app.id] || calculateSuggestedPremium(app.riskScore, rules)})`}
+                          {savingId === app.id ? 'Processing...' : `Approve & Generate Policy (₹${premiumAdjustments[app.id] || calculateSuggestedPremium(app.riskScore, rules, app, 5000)})`}
                         </button>
                         <button
                           onClick={() => handleReject(app)}

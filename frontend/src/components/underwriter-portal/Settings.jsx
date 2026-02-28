@@ -21,35 +21,38 @@ export default function UnderwriterSettings() {
   // Load preferences and rules from database on mount
   useEffect(() => {
     const loadData = async () => {
+      // Load preferences independently
       try {
-        // Load preferences
         const prefsResponse = await underwriterPreferencesAPI.getAll();
         const prefsData = prefsResponse.data || [];
         if (prefsData.length > 0) {
           const prefs = prefsData[0];
           setPreferencesId(prefs.id);
           setSettings({
-            autoApproveThreshold: prefs.autoApproveThreshold,
-            riskAssessmentLevel: prefs.riskAssessmentLevel,
-            emailNotifications: prefs.emailNotifications,
-            decisionTemplates: prefs.decisionTemplates,
-            caseAssignmentMethod: prefs.caseAssignmentMethod,
-            dailyReportEmail: prefs.dailyReportEmail
+            autoApproveThreshold: prefs.autoApproveThreshold || 30,
+            riskAssessmentLevel: prefs.riskAssessmentLevel || 'comprehensive',
+            emailNotifications: prefs.emailNotifications ?? true,
+            decisionTemplates: prefs.decisionTemplates || 'standard',
+            caseAssignmentMethod: prefs.caseAssignmentMethod || 'round-robin',
+            dailyReportEmail: prefs.dailyReportEmail ?? true
           });
         }
+      } catch (err) {
+        console.error('Failed to load preferences:', err);
+      }
 
-        // Load rules
+      // Load rules independently
+      try {
         const rulesResponse = await underwriterRulesAPI.getAll();
         const rulesData = rulesResponse.data || [];
-        // Rules come directly as array of rule objects
         if (rulesData.length > 0) {
           setRules(rulesData);
         }
       } catch (err) {
-        console.error('Failed to load data:', err);
-      } finally {
-        setLoading(false);
+        console.error('Failed to load rules:', err);
       }
+
+      setLoading(false);
     };
     loadData();
   }, []);
