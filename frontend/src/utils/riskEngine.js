@@ -591,112 +591,126 @@ const calculateGeneralRiskScore = (applicationData, customerData) => {
 
 /**
  * Risk Assessment Rules Engine
+ * DYNAMIC RULES - Uses database rules from underwriter_rules table
+ *
+ * @param {number} riskScore - The calculated risk score (0-100)
+ * @param {number} age - Applicant's age
+ * @param {object} applicationData - Application details including productType
+ * @param {array} dbRules - Rules array from database (underwriter_rules table)
+ * @returns {object} Assessment result with decision, reason, rules applied, etc.
  */
-export const applyUnderwritingRules = (riskScore, age, applicationData) => {
-  const rules = [];
+export const applyUnderwritingRules = (riskScore, age, applicationData, dbRules = []) => {
+  const rulesApplied = [];
   const exclusions = [];
   const limits = {};
 
-  // Age-based rules
-  if (age < 18) {
-    rules.push('UNDER_MINIMUM_AGE');
+  // Get product type from application data
+  const productType = (applicationData?.productType || applicationData?.insuranceType || 'health').toLowerCase();
+
+  // Filter rules for this product type
+  const productRules = dbRules.filter(rule =>
+    !rule.productType || rule.productType.toLowerCase() === productType
+  );
+
+  // Sort rules by scoreMin to ensure proper matching order
+  const sortedRules = [...productRules].sort((a, b) => (a.scoreMin || 0) - (b.scoreMin || 0));
+
+  // Check age limits from rules first
+  if (age !== null && age !== undefined) {
+    // Find any rule with age limit
+    const ruleWithAgeLimit = sortedRules.find(rule => rule.ageLimit && age > rule.ageLimit);
+    if (ruleWithAgeLimit) {
+      rulesApplied.push('AGE_LIMIT_EXCEEDED');
+      return {
+        result: 'REVIEW_REQUIRED',
+        reason: `Applicant age (${age}) exceeds age limit (${ruleWithAgeLimit.ageLimit}) for ${productType} insurance.`,
+        rules: rulesApplied,
+        exclusions,
+        limits: { coverage: 'LIMITED', premiumFactor: 1.5 }
+      };
+    }
+
+    // Under 18 check
+    if (age < 18) {
+      rulesApplied.push('UNDER_MINIMUM_AGE');
+      return {
+        result: 'DECLINED',
+        reason: 'Applicant is under minimum age requirement (18)',
+        rules: rulesApplied,
+        exclusions,
+        limits
+      };
+    }
+  }
+
+  // Find matching rule based on risk score range
+  const matchingRule = sortedRules.find(rule => {
+    const scoreMin = rule.scoreMin ?? 0;
+    const scoreMax = rule.scoreMax ?? 100;
+    return riskScore >= scoreMin && riskScore <= scoreMax;
+  });
+
+  if (matchingRule) {
+    // Parse premium factor from rule
+    let premiumFactor = 1.0;
+    if (matchingRule.premium) {
+      const premiumStr = matchingRule.premium.toString();
+      const match = premiumStr.match(/([+-]?\d+(?:\.\d+)?)/);
+      if (match) {
+        if (premiumStr.includes('%')) {
+          // Format: "+10%" or "-5%"
+          premiumFactor = 1 + (parseFloat(match[1]) / 100);
+        } else {
+          // Format: "1.1" or "0.9"
+          premiumFactor = parseFloat(match[1]);
+          if (premiumFactor === 0) premiumFactor = 1.0;
+        }
+      }
+    }
+
+    // Build rules label
+    rulesApplied.push(matchingRule.label || `RULE_${matchingRule.id}`);
+
+    // Set limits based on decision
+    const decision = matchingRule.decision || 'APPROVED';
+    limits.coverage = decision === 'DECLINED' ? 'NONE' :
+                      decision === 'REVIEW_REQUIRED' ? 'LIMITED' : 'STANDARD';
+    limits.premiumFactor = premiumFactor;
+
+    // Add exclusions for high risk scores
+    if (riskScore > 70) {
+      exclusions.push('Pre-existing conditions (waiting period applies)');
+      exclusions.push('High-risk activities');
+    }
+
+    // Check maxRiskScore from rule
+    if (matchingRule.maxRiskScore && riskScore > matchingRule.maxRiskScore) {
+      return {
+        result: 'REVIEW_REQUIRED',
+        reason: `Risk score (${riskScore}) exceeds maximum threshold (${matchingRule.maxRiskScore}). Manual review required.`,
+        rules: rulesApplied,
+        exclusions,
+        limits
+      };
+    }
+
     return {
-      result: 'DECLINED',
-      reason: 'Applicant is under minimum age requirement (18)',
-      rules,
+      result: decision,
+      reason: matchingRule.label || `Assessment: ${decision} based on risk score ${riskScore}`,
+      rules: rulesApplied,
       exclusions,
       limits
     };
   }
 
-  if (age > 85) {
-    rules.push('OVER_MAXIMUM_AGE');
-    return {
-      result: 'REVIEW_REQUIRED',
-      reason: 'Applicant exceeds standard age limit. Manual review required.',
-      rules,
-      exclusions,
-      limits
-    };
-  }
-
-  // Risk score-based rules
-  if (riskScore < 30) {
-    rules.push('LOW_RISK');
-    limits.coverage = 'STANDARD';
-    limits.premiumFactor = 0.8; // 20% discount
-    return {
-      result: 'APPROVED',
-      reason: 'Low risk profile. Approved with standard coverage.',
-      rules,
-      exclusions,
-      limits
-    };
-  }
-
-  if (riskScore < 50) {
-    rules.push('MODERATE_RISK');
-    limits.coverage = 'STANDARD';
-    limits.premiumFactor = 1.0; // Standard premium
-    return {
-      result: 'APPROVED',
-      reason: 'Moderate risk profile. Approved with standard terms.',
-      rules,
-      exclusions,
-      limits
-    };
-  }
-
-  // Risk score-based rules - UPDATED: 3 Categories (Low, Moderate, High)
-  if (riskScore < 40) {
-    rules.push('LOW_RISK');
-    limits.coverage = 'STANDARD';
-    limits.premiumFactor = 0.85; // 15% discount
-    return {
-      result: 'APPROVED',
-      reason: 'Low risk profile. Auto-approved with standard coverage.',
-      rules,
-      exclusions,
-      limits
-    };
-  }
-
-  if (riskScore < 70) {
-    rules.push('MODERATE_RISK');
-    limits.coverage = 'STANDARD';
-    limits.premiumFactor = 1.2; // 20% surcharge
-    return {
-      result: 'APPROVED',
-      reason: 'Moderate risk profile. Approved with standard terms and conditions.',
-      rules,
-      exclusions,
-      limits
-    };
-  }
-
-  // High risk (70+)
-  rules.push('HIGH_RISK');
-  limits.coverage = 'LIMITED';
-  limits.premiumFactor = 1.8; // 80% surcharge
-  exclusions.push('Pre-existing conditions (waiting period applies)');
-  exclusions.push('High-risk activities');
-  
-  if (riskScore >= 85) {
-    return {
-      result: 'DECLINED',
-      reason: 'Risk score exceeds acceptable threshold. Application requires detailed review or may be declined.',
-      rules,
-      exclusions,
-      limits
-    };
-  }
-
+  // NO MATCHING RULE FOUND - Return REVIEW_REQUIRED (not hardcoded decision)
+  rulesApplied.push('NO_MATCHING_RULE');
   return {
     result: 'REVIEW_REQUIRED',
-    reason: 'High risk profile. Mandatory manual underwriter review required.',
-    rules,
+    reason: `No matching rule found for risk score ${riskScore} and product type ${productType}. Manual review required.`,
+    rules: rulesApplied,
     exclusions,
-    limits
+    limits: { coverage: 'STANDARD', premiumFactor: 1.0 }
   };
 };
 

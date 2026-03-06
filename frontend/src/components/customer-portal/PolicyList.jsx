@@ -13,6 +13,7 @@ export default function PolicyList() {
 
   const handleDownloadPDF = (policy) => {
     const userPhone = user?.phone || user?.contactInfo || 'Not provided';
+    const isPaid = policy?.premiumPayment?.status === 'PAID' || policy?.displayStatus === 'paid' || policy?.status === 'paid';
     
     const htmlContent = `
       <html>
@@ -37,7 +38,7 @@ export default function PolicyList() {
         </head>
         <body>
           <div class="pdf-header">
-            <div class="pdf-logo">🛡️ RiskGuard Insurance</div>
+            <div class="pdf-logo">RiskGuard Insurance</div>
             <div class="pdf-subtitle">Policy Document</div>
           </div>
 
@@ -61,7 +62,7 @@ export default function PolicyList() {
             </div>
             <div class="pdf-row">
               <div class="pdf-label">Payment Status:</div>
-              <div class="pdf-value" style="text-transform: capitalize; font-weight: bold; color: ${policy.status === 'paid' ? 'green' : 'red'};">${policy.status === 'paid' ? 'Paid' : 'Pending'}</div>
+              <div class="pdf-value" style="text-transform: capitalize; font-weight: bold; color: ${isPaid ? 'green' : 'red'};">${isPaid ? 'Paid' : 'Pending'}</div>
             </div>
           </div>
 

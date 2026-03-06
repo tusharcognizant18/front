@@ -63,7 +63,6 @@ export default function UserManagement() {
                   <tr className="border-b">
                     <th className="text-left py-2">Name</th>
                     <th className="text-left py-2">Email</th>
-                    <th className="text-left py-2 hidden sm:table-cell">Phone</th>
                     <th className="text-left py-2 hidden md:table-cell">Registered</th>
                   </tr>
                 </thead>
@@ -72,7 +71,6 @@ export default function UserManagement() {
                     <tr key={customer.id} className="border-b hover:bg-gray-50">
                       <td className="py-3 font-semibold">{customer.name}</td>
                       <td className="py-3 text-sm">{customer.email}</td>
-                      <td className="py-3 hidden sm:table-cell text-sm">{customer.phone || '-'}</td>
                       <td className="py-3 hidden md:table-cell text-sm">
                         {customer.createdAt ? formatDate(customer.createdAt) : '-'}
                       </td>

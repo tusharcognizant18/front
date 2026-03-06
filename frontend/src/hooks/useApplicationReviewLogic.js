@@ -6,6 +6,7 @@ export const useApplicationReviewLogic = (setApplications) => {
   const [reviewingId, setReviewingId] = useState(null);
   const [savingId, setSavingId] = useState(null);
   const [premiumAdjustments, setPremiumAdjustments] = useState({});
+  const [rejectionReasons, setRejectionReasons] = useState({});
 
   const handleApprove = async (app) => {
     setSavingId(app.id);
@@ -64,13 +65,19 @@ export const useApplicationReviewLogic = (setApplications) => {
   };
 
   const handleReject = async (app) => {
+    const rejectionReason = rejectionReasons[app.id];
+    if (!rejectionReason || rejectionReason.trim() === '') {
+      alert('Please provide a rejection reason');
+      return;
+    }
+
     setSavingId(app.id);
     try {
       const decision = createUnderwritingDecision({ 
         id: `RA-${app.id}`, 
         result: 'DECLINED',
         riskScore: app.riskScore,
-        reason: 'Application declined by underwriter',
+        reason: rejectionReason,
         exclusions: []
       }, app.customerId);
 
@@ -80,9 +87,15 @@ export const useApplicationReviewLogic = (setApplications) => {
         riskScore: app.riskScore,
       });
 
-      await applicationAPI.updateStatus(app.id, 'rejected');
-      setApplications(prev => prev.map(a => a.id === app.id ? { ...a, status: 'rejected' } : a));
+      // Pass rejection reason as notes to update the application
+      await applicationAPI.updateStatus(app.id, 'rejected', rejectionReason);
+      setApplications(prev => prev.map(a => a.id === app.id ? { ...a, status: 'rejected', rejectionReason } : a));
       setReviewingId(null);
+      setRejectionReasons(prev => {
+        const updated = { ...prev };
+        delete updated[app.id];
+        return updated;
+      });
       alert('Application rejected!');
     } catch (err) {
       console.error('Error rejecting application:', err);
@@ -98,6 +111,8 @@ export const useApplicationReviewLogic = (setApplications) => {
     savingId,
     premiumAdjustments,
     setPremiumAdjustments,
+    rejectionReasons,
+    setRejectionReasons,
     handleApprove,
     handleReject
   };

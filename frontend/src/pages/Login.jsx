@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+//hi
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import Header from '../components/common/Header';
@@ -71,7 +72,7 @@ export default function Login() {
                   placeholder="you@example.com"
                   aria-invalid={!!errors.email}
                   className={`w-full px-4 py-2.5 rounded-lg border text-sm transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 ${
-                    errors.email ? 'border-red-300 bg-red-50' : 'border-slate-200 bg-white hover:border-slate-300'
+                    errors.email ? 'border-reda-300 bg-red-50' : 'border-slate-200 bg-white hover:border-slate-300'
                   }`}
                   {...register('email', {
                     required: 'Email is required',

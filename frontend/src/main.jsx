@@ -20,14 +20,12 @@ import CustomerProfile from './components/customer-portal/ProfileSection';
 import CustomerSettings from './components/customer-portal/Settings';
 import UnderwriterDashboard from './components/underwriter-portal/Dashboard';
 import UnderwriterPending from './components/underwriter-portal/ApplicationReview';
-import UnderwriterNotifications from './components/underwriter-portal/Notifications';
 import UnderwriterSettings from './components/underwriter-portal/Settings';
 import AdminDashboard from './components/admin-portal/Dashboard';
 import AdminProducts from './components/admin-portal/ProductManagement';
 import AdminUsers from './components/admin-portal/UserManagement';
 import AdminReports from './components/admin-portal/AnalyticsCharts';
 import AdminRiskReports from './components/admin-portal/RiskReports';
-import AdminSettings from './components/admin-portal/Settings';
 
 export const SidebarContext = React.createContext();
 
@@ -70,7 +68,6 @@ function App() {
 
           <Route path="/underwriter/dashboard" element={<ProtectedRoute requiredRole="underwriter"><PortalLayout><UnderwriterDashboard /></PortalLayout></ProtectedRoute>} />
           <Route path="/underwriter/pending" element={<ProtectedRoute requiredRole="underwriter"><PortalLayout><UnderwriterPending /></PortalLayout></ProtectedRoute>} />
-          <Route path="/underwriter/notifications" element={<ProtectedRoute requiredRole="underwriter"><PortalLayout><UnderwriterNotifications /></PortalLayout></ProtectedRoute>} />
           <Route path="/underwriter/settings" element={<ProtectedRoute requiredRole="underwriter"><PortalLayout><UnderwriterSettings /></PortalLayout></ProtectedRoute>} />
 
           <Route path="/admin/dashboard" element={<ProtectedRoute requiredRole="admin"><PortalLayout><AdminDashboard /></PortalLayout></ProtectedRoute>} />
@@ -78,7 +75,6 @@ function App() {
           <Route path="/admin/users" element={<ProtectedRoute requiredRole="admin"><PortalLayout><AdminUsers /></PortalLayout></ProtectedRoute>} />
           <Route path="/admin/risk-reports" element={<ProtectedRoute requiredRole="admin"><PortalLayout><AdminRiskReports /></PortalLayout></ProtectedRoute>} />
           <Route path="/admin/reports" element={<ProtectedRoute requiredRole="admin"><PortalLayout><AdminReports /></PortalLayout></ProtectedRoute>} />
-          <Route path="/admin/settings" element={<ProtectedRoute requiredRole="admin"><PortalLayout><AdminSettings /></PortalLayout></ProtectedRoute>} />
 
           <Route path="*" element={<NotFound />} />
         </Routes>

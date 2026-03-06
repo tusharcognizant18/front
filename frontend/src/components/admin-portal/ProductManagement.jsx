@@ -7,20 +7,18 @@ export default function ProductManagement() {
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
-
-  // Changed from single string to object for field-specific errors
   const [errors, setErrors] = useState({});
-
+ 
   const [formData, setFormData] = useState({
     name: '',
     description: '',
-    type: 'health',
-    coverage: 'basic',
+    productType: 'HEALTH',
+    coverageLevel: 'BASIC',
     basePrice: '',
     minCoverage: '',
     maxCoverage: ''
   });
-
+ 
   useEffect(() => {
     const loadProducts = async () => {
       try {
@@ -36,84 +34,81 @@ export default function ProductManagement() {
     };
     loadProducts();
   }, []);
-
+ 
   // New Validation Logic
   const validate = (name, value, currentData) => {
     const newErrors = { ...errors };
     const dataToCheck = { ...currentData, [name]: value };
-
-    const basePrice = parseFloat(dataToCheck.basePrice) || 0;
-    const min = parseFloat(dataToCheck.minCoverage) || 0;
-    const max = parseFloat(dataToCheck.maxCoverage) || 0;
-
-    // 1. Check if Min or Max Coverage exceeds Base Price
-    if (name === 'minCoverage' || name === 'basePrice') {
-      if (min > basePrice) {
-        newErrors.minCoverage = 'Min Coverage cannot be greater than Base Price';
+ 
+    const basePrice = parseFloat(dataToCheck.basePrice);
+    const min = parseFloat(dataToCheck.minCoverage);
+    const max = parseFloat(dataToCheck.maxCoverage);
+    const MIN_COVERAGE_ALLOWED = 1000; // Example business minimum
+    const MAX_COVERAGE_MULTIPLE = 10; // Max coverage can be up to 10x base price
+ 
+    // Validate Base Price
+    if (name === 'basePrice' || name === 'minCoverage' || name === 'maxCoverage') {
+      if (isNaN(basePrice) || basePrice <= 0) {
+        newErrors.basePrice = 'Base Price must be a positive number';
+      } else {
+        delete newErrors.basePrice;
+      }
+    }
+ 
+    // Validate Min Coverage
+    if (name === 'minCoverage' || name === 'basePrice' || name === 'maxCoverage') {
+      if (isNaN(min) || min < MIN_COVERAGE_ALLOWED) {
+        newErrors.minCoverage = `Min Coverage must be at least ₹${MIN_COVERAGE_ALLOWED}`;
+      } else if (!isNaN(max) && min > max) {
+        newErrors.minCoverage = 'Min Coverage cannot be greater than Max Coverage';
       } else {
         delete newErrors.minCoverage;
       }
     }
-
-    if (name === 'maxCoverage' || name === 'basePrice') {
-      if (max > basePrice) {
-        newErrors.maxCoverage = 'Max Coverage cannot be greater than Base Price';
+ 
+    // Validate Max Coverage
+    if (name === 'maxCoverage' || name === 'basePrice' || name === 'minCoverage') {
+      if (isNaN(max) || max <= 0) {
+        newErrors.maxCoverage = 'Max Coverage must be a positive number';
+      } else if (!isNaN(min) && max < min) {
+        newErrors.maxCoverage = 'Max Coverage cannot be less than Min Coverage';
+      } else if (!isNaN(basePrice) && max > basePrice * MAX_COVERAGE_MULTIPLE) {
+        newErrors.maxCoverage = `Max Coverage cannot exceed ${MAX_COVERAGE_MULTIPLE}x the Base Price (₹${basePrice * MAX_COVERAGE_MULTIPLE || 0})`;
       } else {
         delete newErrors.maxCoverage;
       }
     }
-
-    // 2. Check if Min is greater than Max
-    // We only check this if both values exist and we aren't currently clearing one
-    if (min > 0 && max > 0) {
-      if (min > max) {
-        // You can attach this error to either field, putting it on Min for now
-        newErrors.minCoverage = 'Min Coverage cannot be greater than Max Coverage';
-      } else if (min <= basePrice) {
-        // Clear logic: if min is valid vs max AND valid vs basePrice, remove error
-        if (newErrors.minCoverage === 'Min Coverage cannot be greater than Max Coverage') {
-            delete newErrors.minCoverage;
-        }
-      }
-    }
-
+ 
     setErrors(newErrors);
   };
-
+ 
   const handleChange = (e) => {
     const { name, value } = e.target;
-
-    // Validate instantly as user types
     validate(name, value, formData);
-
     setFormData(prev => ({ ...prev, [name]: value }));
   };
-
+ 
   const handleSubmit = async (e) => {
     e.preventDefault();
-
-    // Prevent submit if there are errors
+ 
     if (Object.keys(errors).length > 0) {
       alert("Please fix the errors in the form before saving.");
       return;
     }
-
+ 
     try {
-      // Map frontend field names to backend field names
-      // Frontend uses 'type' and 'coverage', backend expects them via @JsonProperty mapping
       const backendFormData = {
         name: formData.name,
         description: formData.description,
-        type: formData.type,  // Backend maps this via @JsonProperty("type") to productType
-        coverage: formData.coverage,  // Backend maps this via @JsonProperty("coverage") to coverageLevel
+        productType: formData.productType.toUpperCase(),
+        coverageLevel: formData.coverageLevel.toUpperCase(),
         basePrice: parseFloat(formData.basePrice) || 0,
         minCoverage: parseFloat(formData.minCoverage) || 0,
         maxCoverage: parseFloat(formData.maxCoverage) || 0
       };
-
+ 
       if (editingId) {
         await productAPI.update(editingId, backendFormData);
-        // Update UI with the product data
         const displayData = {
           ...formData,
           id: editingId,
@@ -123,22 +118,6 @@ export default function ProductManagement() {
         };
         setProducts(prev => prev.map(p => p.id === editingId ? { ...p, ...displayData } : p));
         alert('Product updated successfully!');
-      } else {
-        const response = await productAPI.create(backendFormData);
-        const newProduct = response.data;
-        const productWithId = {
-          id: newProduct.id,
-          name: formData.name,
-          description: formData.description,
-          type: formData.type,
-          coverage: formData.coverage,
-          basePrice: parseFloat(formData.basePrice),
-          minCoverage: parseFloat(formData.minCoverage),
-          maxCoverage: parseFloat(formData.maxCoverage),
-          createdAt: new Date().toISOString()
-        };
-        setProducts(prev => [...prev, productWithId]);
-        alert('Product created successfully!');
       }
       resetForm();
     } catch (err) {
@@ -146,62 +125,41 @@ export default function ProductManagement() {
       alert('Error saving product: ' + (err.response?.data?.message || err.message));
     }
   };
-
+ 
   const handleEdit = (product) => {
     setFormData({
       name: product.name,
       description: product.description,
-      type: product.type || product.productType || 'health',
-      coverage: product.coverage || product.coverageLevel || 'basic',
+      productType: (product.type || product.productType || 'HEALTH').toUpperCase(),
+      coverageLevel: (product.coverage || product.coverageLevel || 'BASIC').toUpperCase(),
       basePrice: product.basePrice,
       minCoverage: product.minCoverage,
       maxCoverage: product.maxCoverage
     });
     setEditingId(product.id);
-    setErrors({}); // Clear errors on open
+    setErrors({});
     setShowForm(true);
   };
-
-  const handleDelete = async (productId) => {
-    if (window.confirm('Are you sure you want to delete this product?')) {
-      try {
-        await productAPI.delete(productId);
-        setProducts(prev => prev.filter(p => p.id !== productId));
-        alert('Product deleted successfully!');
-        // Reload products to ensure consistency with backend
-        const response = await productAPI.getAll();
-        setProducts(response.data || []);
-      } catch (err) {
-        console.error('Error deleting product:', err);
-        alert('Error deleting product: ' + (err.response?.data?.message || err.message));
-      }
-    }
-  };
-
+ 
+ 
   const resetForm = () => {
-    setFormData({ name: '', description: '', type: 'health', coverage: 'basic', basePrice: '', minCoverage: '', maxCoverage: '' });
+    setFormData({ name: '', description: '', productType: 'HEALTH', coverageLevel: 'BASIC', basePrice: '', minCoverage: '', maxCoverage: '' });
     setEditingId(null);
     setErrors({});
     setShowForm(false);
   };
-
+ 
   return (
     <div className="space-y-4 md:space-y-6 px-2 sm:px-4 md:px-0">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-4">
         <h1 className="text-xl sm:text-2xl md:text-3xl font-bold">Product Management</h1>
-        <button
-          onClick={() => setShowForm(!showForm)}
-          className="btn-primary w-full sm:w-auto"
-        >
-          {showForm ? 'Cancel' : '+ New Product'}
-        </button>
       </div>
-
-      {/* Product Form */}
-      {showForm && (
+ 
+      {/* Product Form - Edit Only */}
+      {showForm && editingId && (
         <div className="card overflow-x-hidden">
           <div className="card-header">
-            <h2 className="text-lg sm:text-xl font-bold">{editingId ? 'Edit Product' : 'Add New Product'}</h2>
+            <h2 className="text-lg sm:text-xl font-bold">Edit Product</h2>
           </div>
           <div className="card-body">
             <form onSubmit={handleSubmit} className="space-y-3 sm:space-y-4">
@@ -230,29 +188,29 @@ export default function ProductManagement() {
                 <div className="form-group">
                   <label className="text-sm sm:text-base">Insurance Type</label>
                   <select
-                    name="type"
-                    value={formData.type}
+                    name="productType"
+                    value={formData.productType}
                     onChange={handleChange}
                     required
                     className="w-full px-3 sm:px-4 py-2 text-sm sm:text-base border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
-                    <option value="health">Health Insurance</option>
-                    <option value="life">Life Insurance</option>
-                    <option value="motor">Motor Insurance</option>
+                    <option value="HEALTH">Health Insurance</option>
+                    <option value="LIFE">Life Insurance</option>
+                    <option value="MOTOR">Motor Insurance</option>
                   </select>
                 </div>
                 <div className="form-group">
                   <label className="text-sm sm:text-base">Coverage Level</label>
                   <select
-                    name="coverage"
-                    value={formData.coverage}
+                    name="coverageLevel"
+                    value={formData.coverageLevel}
                     onChange={handleChange}
                     required
                     className="w-full px-3 sm:px-4 py-2 text-sm sm:text-base border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
-                    <option value="basic">Basic</option>
-                    <option value="standard">Standard</option>
-                    <option value="premium">Premium</option>
+                    <option value="BASIC">Basic</option>
+                    <option value="STANDARD">Standard</option>
+                    <option value="PREMIUM">Premium</option>
                   </select>
                 </div>
               </div>
@@ -268,7 +226,7 @@ export default function ProductManagement() {
                     required
                   />
                 </div>
-
+ 
                 <div className="form-group">
                   <label className="text-sm sm:text-base">Min Coverage</label>
                   <input
@@ -282,7 +240,7 @@ export default function ProductManagement() {
                     <p className="text-red-500 text-xs mt-1">{errors.minCoverage}</p>
                   )}
                 </div>
-
+ 
                 <div className="form-group">
                   <label className="text-sm sm:text-base">Max Coverage</label>
                   <input
@@ -304,17 +262,17 @@ export default function ProductManagement() {
                   disabled={Object.keys(errors).length > 0}
                   style={{ opacity: Object.keys(errors).length > 0 ? 0.5 : 1 }}
                 >
-                  {editingId ? 'Update Product' : 'Create Product'}
+                  Update Product
                 </button>
                 <button type="button" onClick={resetForm} className="btn-secondary w-full sm:w-auto">
-                  Reset
+                  Cancel
                 </button>
               </div>
             </form>
           </div>
         </div>
       )}
-
+ 
       {/* Products Display */}
       <div className="card overflow-x-hidden">
         <div className="card-header">
@@ -354,18 +312,12 @@ export default function ProductManagement() {
                         >
                           Edit
                         </button>
-                        <button
-                          onClick={() => handleDelete(product.id)}
-                          className="btn-danger text-xs py-1"
-                        >
-                          Delete
-                        </button>
                       </div>
                     </div>
                   </div>
                 ))}
               </div>
-
+ 
               {/* Desktop Table View */}
               <div className="hidden sm:block overflow-x-auto -mx-2 sm:mx-0">
                 <table className="w-full text-sm">
@@ -396,12 +348,6 @@ export default function ProductManagement() {
                           >
                             Edit
                           </button>
-                          <button
-                            onClick={() => handleDelete(product.id)}
-                            className="btn-danger text-xs py-1 px-2"
-                          >
-                            Delete
-                          </button>
                         </td>
                       </tr>
                     ))}
@@ -415,3 +361,5 @@ export default function ProductManagement() {
     </div>
   );
 }
+ 
+ 

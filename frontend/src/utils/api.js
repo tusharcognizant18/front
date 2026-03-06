@@ -168,6 +168,7 @@ export const customerAPI = {
   getProfile: (id) => api.get(`/api/customers/profile/${id}`),
   create: (data) => api.post('/api/customers', data),
   update: (id, data) => api.put(`/api/customers/${id}`, data),
+  updateProfile: (id, data) => api.put(`/api/customers/${id}`, data),
   // Verify password via Auth Service (used by Settings page)
   login: (email, password) => api.post('/auth/login', { email, password }),
 };

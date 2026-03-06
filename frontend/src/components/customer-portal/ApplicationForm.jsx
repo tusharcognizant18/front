@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../hooks/useAuth';
-import { applicationAPI, riskAssessmentAPI } from '../../utils/api';
+import { applicationAPI, riskAssessmentAPI, customerAPI } from '../../utils/api';
 import { calculateRiskScore, createRiskAssessment, calculateAge } from '../../utils/riskEngine';
 import PersonalDetailsStep from './application-steps/PersonalDetailsStep';
 import InsuranceSelectionStep from './application-steps/InsuranceSelectionStep';
@@ -13,6 +13,7 @@ export default function ApplicationForm() {
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [errors, setErrors] = useState({});
+  const [isOccupationLocked, setIsOccupationLocked] = useState(false);
   
   const [formData, setFormData] = useState({
     name: user?.name || '',
@@ -59,6 +60,50 @@ export default function ApplicationForm() {
       email: user?.email || ''
     }));
   }, [user?.name, user?.dob, user?.phone, user?.email]);
+
+  // Lock occupation after the first saved occupation (from profile or any prior application)
+  useEffect(() => {
+    const loadSavedOccupation = async () => {
+      if (!user?.id) return;
+
+      try {
+        let savedOccupation = '';
+
+        try {
+          const profileRes = await customerAPI.getProfile(user.id);
+          savedOccupation = (profileRes?.data?.occupation || '').trim();
+        } catch (profileErr) {
+          console.warn('Failed to load customer profile for occupation lock:', profileErr);
+        }
+
+        if (!savedOccupation) {
+          try {
+            const appsRes = await applicationAPI.getByCustomer(user.id);
+            const apps = appsRes?.data || [];
+            const firstOccApp = apps.find(a => typeof a?.occupation === 'string' && a.occupation.trim());
+            savedOccupation = (firstOccApp?.occupation || '').trim();
+          } catch (appsErr) {
+            console.warn('Failed to load applications for occupation lock:', appsErr);
+          }
+        }
+
+        if (savedOccupation) {
+          setIsOccupationLocked(true);
+          setFormData(prev => ({
+            ...prev,
+            occupation: (prev.occupation || '').trim() ? prev.occupation : savedOccupation,
+          }));
+        } else {
+          setIsOccupationLocked(false);
+        }
+      } catch (err) {
+        console.warn('Occupation lock check failed:', err);
+        setIsOccupationLocked(false);
+      }
+    };
+
+    loadSavedOccupation();
+  }, [user?.id]);
 
   // Calculate BMI when weight or height changes
   useEffect(() => {
@@ -324,6 +369,20 @@ export default function ApplicationForm() {
         }
       });
 
+      // Update customer profile with occupation from application
+      if (formData.occupation) {
+        try {
+          await customerAPI.updateProfile(user.id, {
+            occupation: formData.occupation,
+            dob: formData.dob,
+            phone: formData.contactInfo
+          });
+        } catch (profileErr) {
+          console.warn('Failed to update customer profile:', profileErr);
+          // Don't fail the application if profile update fails
+        }
+      }
+
       setSuccess(true);
       setTimeout(() => {
         window.location.href = '/customer/dashboard';
@@ -416,6 +475,7 @@ export default function ApplicationForm() {
               errors={errors}
               isDobLocked={!!user?.dob}
               userAge={userAge}
+              isOccupationLocked={isOccupationLocked}
             />
           )}
           
@@ -432,6 +492,7 @@ export default function ApplicationForm() {
               formData={formData}
               setFormData={setFormData}
               errors={errors}
+              isOccupationLocked={isOccupationLocked}
             />
           )}
 

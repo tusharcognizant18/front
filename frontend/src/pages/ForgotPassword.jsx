@@ -136,7 +136,7 @@ export default function ForgotPassword() {
             )}
  
             {step === 'email' ? (
-              // ✅ Disable native validation; keep structure and classes
+              // Disable native validation; keep structure and classes
               <form onSubmit={emailForm.handleSubmit(onSubmitEmail)} noValidate className="space-y-3">
                 <div className="form-group">
                   <label>Email Address</label>
@@ -174,7 +174,7 @@ export default function ForgotPassword() {
                 </button>
               </form>
             ) : step === 'otp' ? (
-              // ✅ Disable native validation; keep behavior
+              // Disable native validation; keep behavior
               <form onSubmit={otpForm.handleSubmit(onSubmitOtp)} noValidate className="space-y-4">
                 <div className="form-group">
                   <label>Enter OTP</label>
@@ -219,7 +219,7 @@ export default function ForgotPassword() {
                 </button>
               </form>
             ) : (
-              // ✅ Disable native validation; stronger password regex + red styles
+              // Disable native validation; stronger password regex + red styles
               <form onSubmit={resetForm.handleSubmit(onSubmitReset)} noValidate className="space-y-4">
                 <div className="form-group">
                   <label>New Password</label>

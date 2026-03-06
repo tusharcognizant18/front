@@ -496,7 +496,6 @@ export default function RiskReports() {
                     <tr>
                       <th>Name</th>
                       <th>Email</th>
-                      <th>Phone</th>
                       <th>Risk Score</th>
                       <th>Suspicion Score</th>
                       <th>Flags</th>
@@ -507,7 +506,6 @@ export default function RiskReports() {
                       <tr>
                         <td>${pattern.name}</td>
                         <td>${pattern.email}</td>
-                        <td>${pattern.phone}</td>
                         <td><span class="risk-badge risk-high">${pattern.riskScore}</span></td>
                         <td><span class="risk-badge risk-high">${pattern.suspicionScore}</span></td>
                         <td>${pattern.flags.join('<br>')}</td>
@@ -726,7 +724,6 @@ export default function RiskReports() {
                       <div className="flex-1">
                         <p className="font-semibold text-gray-900 text-sm">{pattern.name}</p>
                         <p className="text-xs text-gray-600 mt-1">{pattern.email}</p>
-                        <p className="text-xs text-gray-600">{pattern.phone}</p>
                       </div>
                       <div className="text-right">
                         <p className="text-xs text-gray-600 font-semibold uppercase tracking-wide mb-1">Suspicion Score</p>

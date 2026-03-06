@@ -1,34 +1,34 @@
 import React, { useRef, useState } from 'react';
 import { uploadDocument, isSupabaseConfigured } from '../../../utils/supabaseStorage';
-
+ 
 export default function DocumentUploadStep({ formData, setFormData, errors }) {
   const fileInputRef = useRef(null);
   const [uploading, setUploading] = useState(false);
-
+ 
   const allowedFormats = ['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png'];
-
+ 
   const handleFileSelect = async (e) => {
     const files = Array.from(e.target.files || []);
     if (files.length === 0) return;
-
+ 
     setUploading(true);
-
+ 
     for (const file of files) {
       const fileExtension = file.name.split('.').pop().toLowerCase();
-      
+     
       if (!allowedFormats.includes(fileExtension)) {
         alert(`File format .${fileExtension} not supported. Please upload PDF, DOC, DOCX, JPG, JPEG, or PNG.`);
         continue;
       }
-
+ 
       if (file.size > 5 * 1024 * 1024) {
         alert('File size exceeds 5MB limit');
         continue;
       }
-
+ 
       try {
         let newDocument;
-
+ 
         if (isSupabaseConfigured()) {
           // Upload to Supabase Storage
           const folder = `applications/${formData.customerId || 'unknown'}`;
@@ -55,7 +55,7 @@ export default function DocumentUploadStep({ formData, setFormData, errors }) {
             content: base64,
           };
         }
-
+ 
         setFormData(prev => ({
           ...prev,
           documents: [...prev.documents, newDocument]
@@ -65,22 +65,22 @@ export default function DocumentUploadStep({ formData, setFormData, errors }) {
         alert(`Failed to upload ${file.name}: ${err.message}`);
       }
     }
-
+ 
     setUploading(false);
-
+ 
     // Reset input
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
   };
-
+ 
   const removeDocument = (index) => {
     setFormData(prev => ({
       ...prev,
       documents: prev.documents.filter((_, i) => i !== index)
     }));
   };
-
+ 
   const formatFileSize = (bytes) => {
     if (bytes === 0) return '0 Bytes';
     const k = 1024;
@@ -88,20 +88,20 @@ export default function DocumentUploadStep({ formData, setFormData, errors }) {
     const i = Math.floor(Math.log(bytes) / Math.log(k));
     return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
   };
-
+ 
   return (
     <div className="space-y-5">
       <div>
         <h3 className="text-lg font-bold text-slate-900">Upload Your Documents</h3>
         <p className="text-sm text-slate-600 mt-1">Upload supporting documents for verification</p>
       </div>
-
+ 
       <div className="bg-indigo-50 border border-indigo-200 rounded-lg p-4">
         <p className="text-sm text-indigo-900">
           <span className="font-semibold">Supported formats:</span> PDF, DOC, DOCX, JPG, JPEG, PNG (Max 5MB per file)
         </p>
       </div>
-
+ 
       <div className="border-2 border-dashed border-slate-300 rounded-lg p-8 text-center hover:border-indigo-400 hover:bg-indigo-50/30 transition cursor-pointer bg-slate-50"
            onClick={() => !uploading && fileInputRef.current?.click()}>
         <input
@@ -129,9 +129,9 @@ export default function DocumentUploadStep({ formData, setFormData, errors }) {
           </>
         )}
       </div>
-
+ 
       {errors.documents && <p className="text-red-600 text-sm mt-2 font-medium">{errors.documents}</p>}
-
+ 
       {/* Documents List */}
       {formData.documents.length > 0 && (
         <div className="space-y-3">
@@ -169,3 +169,5 @@ export default function DocumentUploadStep({ formData, setFormData, errors }) {
     </div>
   );
 }
+ 
+ 

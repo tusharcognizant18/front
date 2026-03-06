@@ -89,11 +89,10 @@ export default function Dashboard() {
   };
 
   const filteredApplications = applications.filter(app => {
-    if (filterStatus === 'all') return true;
-    if (filterStatus === 'approved') return app.status === 'approved';
+    if (filterStatus === 'all') return app.status === 'pending' || app.status === 'rejected';
     if (filterStatus === 'pending') return app.status === 'pending';
     if (filterStatus === 'rejected') return app.status === 'rejected';
-    return true;
+    return app.status === 'pending' || app.status === 'rejected';
   });
 
   // Create a map of policyId to payment status for approved & paid/unpaid filters
@@ -105,12 +104,7 @@ export default function Dashboard() {
     }
   });
 
-  const filteredPolicies = (() => {
-    if (filterStatus === 'paid' || filterStatus === 'all') {
-      return policies.filter(p => p.status === 'paid');
-    }
-    return [];
-  })();
+  const filteredPolicies = [];
 
   const stats = {
     totalApps: applications.length,
@@ -220,149 +214,47 @@ export default function Dashboard() {
               className="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all duration-200"
             >
               <option value="all">All</option>
-              <option value="approved-unpaid">Approved & Unpaid</option>
-              <option value="approved-paid">Approved & Paid</option>
-              <option value="pending">Pending</option>
+              <option value="pending">Yet to be approved</option>
               <option value="rejected">Rejected</option>
             </select>
           </div>
-          {filterStatus === 'paid' ? (
-            // Display only paid policies
-            filteredPolicies.length === 0 ? (
-              <div className="text-center py-8">
-                <p className="text-slate-500 font-medium">No paid policies found</p>
-              </div>
-            ) : (
-              <div className="overflow-x-auto -mx-5 sm:-mx-6">
-                <table className="w-full">
-                  <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50">
-                      <th className="px-5 sm:px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Product</th>
-                      <th className="hidden sm:table-cell px-5 sm:px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Policy ID</th>
-                      <th className="px-5 sm:px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Status</th>
-                      <th className="hidden md:table-cell px-5 sm:px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Base Premium</th>
-                      <th className="hidden md:table-cell px-5 sm:px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Total Paid</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredPolicies.slice(0, 10).map(policy => (
-                      <tr key={policy.id} className="border-b border-slate-100 hover:bg-slate-50 transition-colors duration-150">
-                        <td className="px-5 sm:px-6 py-4 font-semibold text-slate-900">{policy.productType || policy.insuranceType}</td>
-                        <td className="hidden sm:table-cell px-5 sm:px-6 py-4 text-sm text-slate-600">{policy.id}</td>
-                        <td className="px-5 sm:px-6 py-4">
-                          <span className="bg-emerald-100 text-emerald-800 text-xs font-bold px-3 py-1 rounded-full">
-                            Paid
-                          </span>
-                        </td>
-                        <td className="hidden md:table-cell px-5 sm:px-6 py-4 text-slate-900 font-semibold">
-                          ₹{(policy.premiumPayment?.basePremium || policy.premium || 0).toLocaleString()}
-                        </td>
-                        <td className="hidden md:table-cell px-5 sm:px-6 py-4 text-slate-900 font-semibold text-emerald-600">
-                          ₹{(policy.premiumPayment?.finalAmount || policy.premium || 0).toLocaleString()}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )
-          ) : (filterStatus === 'approved-unpaid' || filterStatus === 'approved-paid') ? (
-            // Display Approved & Unpaid or Approved & Paid based on filter
-            (() => {
-              const filteredByPaymentStatus = applications.filter(app => {
-                if (app.status !== 'approved') return false;
-
-                // Find if this application has any policy with payment record
-                const hasPayment = policies.some(p => p.id?.includes(String(app.id)) || p.applicationId === app.id);
-
-                if (filterStatus === 'approved-unpaid') {
-                  // Show approved apps with UNPAID premium payments
-                  return policies.some(p => {
-                    const payment = p.premiumPayment;
-                    return (p.id?.includes(String(app.id)) || p.applicationId === app.id) && payment?.status === 'UNPAID';
-                  });
-                } else {
-                  // Show approved apps with PAID premium payments
-                  return policies.some(p => {
-                    const payment = p.premiumPayment;
-                    return (p.id?.includes(String(app.id)) || p.applicationId === app.id) && payment?.status === 'PAID';
-                  });
-                }
-              });
-
-              return filteredByPaymentStatus.length === 0 ? (
-                <div className="text-center py-8">
-                  <p className="text-slate-500 font-medium">No applications found</p>
-                </div>
-              ) : (
-                <div className="overflow-x-auto -mx-5 sm:-mx-6">
-                  <table className="w-full">
-                    <thead>
-                      <tr className="border-b border-slate-200 bg-slate-50">
-                        <th className="px-5 sm:px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Product</th>
-                        <th className="hidden sm:table-cell px-5 sm:px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Applied Date</th>
-                        <th className="px-5 sm:px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Payment Status</th>
-                        <th className="hidden md:table-cell px-5 sm:px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Base Premium</th>
-                        <th className="hidden md:table-cell px-5 sm:px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Total Amount</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filteredByPaymentStatus.slice(0, 10).map(app => {
-                        const statusBadge = filterStatus === 'approved-unpaid'
-                          ? <span className="bg-amber-100 text-amber-800 text-xs font-bold px-3 py-1 rounded-full">Unpaid</span>
-                          : <span className="bg-emerald-100 text-emerald-800 text-xs font-bold px-3 py-1 rounded-full">Paid</span>;
-
-                        return (
-                          <tr key={app.id} className="border-b border-slate-100 hover:bg-slate-50 transition-colors duration-150">
-                            <td className="px-5 sm:px-6 py-4 font-semibold text-slate-900">{app.productType}</td>
-                            <td className="hidden sm:table-cell px-5 sm:px-6 py-4 text-sm text-slate-600">{app.appliedDate}</td>
-                            <td className="px-5 sm:px-6 py-4">
-                              {statusBadge}
-                            </td>
-                            <td className="hidden md:table-cell px-5 sm:px-6 py-4 text-slate-900 font-semibold">
-                              ₹{(app.premiumPayment?.basePremium || app.premium || 0).toLocaleString()}
-                            </td>
-                            <td className="hidden md:table-cell px-5 sm:px-6 py-4 text-slate-900 font-semibold" style={{color: filterStatus === 'approved-paid' ? '#059669' : '#d97706'}}>
-                              ₹{(app.premiumPayment?.finalAmount || app.premium || 0).toLocaleString()}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              );
-            })()
+          {filteredApplications.length === 0 ? (
+            <div className="text-center py-8">
+              <p className="text-slate-500 font-medium">No applications found matching this filter</p>
+            </div>
           ) : (
-            // Display applications for other filters
-            filteredApplications.length === 0 && filteredPolicies.length === 0 ? (
-              <div className="text-center py-8">
-                <p className="text-slate-500 font-medium">No applications found matching this filter</p>
-              </div>
-            ) : (
-              <div className="overflow-x-auto -mx-5 sm:-mx-6">
-                <table className="w-full">
-                  <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50">
-                      <th className="px-5 sm:px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Product</th>
-                      <th className="hidden sm:table-cell px-5 sm:px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Applied Date</th>
-                      <th className="px-5 sm:px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Status</th>
-                      <th className="hidden md:table-cell px-5 sm:px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Premium</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredApplications.slice(0, 10).map(app => {
-                      const status = getAppStatusInfo(app);
-                      const statusBgColor = status.class === 'bg-green-100 text-green-800' 
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : status.class === 'bg-red-100 text-red-800'
-                        ? 'bg-red-100 text-red-800'
-                        : status.class === 'bg-gray-100 text-gray-800'
-                        ? 'bg-slate-100 text-slate-800'
-                        : 'bg-blue-100 text-blue-800';
-                      
-                      return (
-                        <tr key={app.id} className="border-b border-slate-100 hover:bg-slate-50 transition-colors duration-150">
+            <div className="overflow-x-auto -mx-5 sm:-mx-6">
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50">
+                    <th className="px-5 sm:px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Product</th>
+                    <th className="hidden sm:table-cell px-5 sm:px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Applied Date</th>
+                    <th className="px-5 sm:px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Status</th>
+                    <th className="hidden md:table-cell px-5 sm:px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Premium</th>
+                    <th className="hidden lg:table-cell px-5 sm:px-6 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Underwriter Remarks</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredApplications.slice(0, 10).map(app => {
+                    const status = getAppStatusInfo(app);
+                    const statusBgColor = status.class === 'bg-green-100 text-green-800'
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : status.class === 'bg-red-100 text-red-800'
+                      ? 'bg-red-100 text-red-800'
+                      : status.class === 'bg-gray-100 text-gray-800'
+                      ? 'bg-slate-100 text-slate-800'
+                      : 'bg-blue-100 text-blue-800';
+
+                    const underwriterRemarks =
+                      app.underwriterRemarks ||
+                      app.underwriterRemark ||
+                      app.remarks ||
+                      app.rejectionReason ||
+                      '';
+
+                    return (
+                      <React.Fragment key={app.id}>
+                        <tr className="border-b border-slate-100 hover:bg-slate-50 transition-colors duration-150">
                           <td className="px-5 sm:px-6 py-4 font-semibold text-slate-900">{app.productType}</td>
                           <td className="hidden sm:table-cell px-5 sm:px-6 py-4 text-sm text-slate-600">{app.appliedDate}</td>
                           <td className="px-5 sm:px-6 py-4">
@@ -373,29 +265,36 @@ export default function Dashboard() {
                           <td className="hidden md:table-cell px-5 sm:px-6 py-4 text-slate-900 font-semibold">
                             ₹{(app.premiumPayment?.basePremium || app.premium || 0).toLocaleString()}
                           </td>
-                        </tr>
-                      );
-                    })}
-                    {filterStatus === 'all' && filteredPolicies.length > 0 && (
-                      filteredPolicies.slice(0, 10).map(policy => (
-                        <tr key={`policy-${policy.id}`} className="border-b border-slate-100 hover:bg-slate-50 transition-colors duration-150">
-                          <td className="px-5 sm:px-6 py-4 font-semibold text-slate-900">{policy.productType || policy.insuranceType}</td>
-                          <td className="hidden sm:table-cell px-5 sm:px-6 py-4 text-sm text-slate-600">{policy.id}</td>
-                          <td className="px-5 sm:px-6 py-4">
-                            <span className="bg-emerald-100 text-emerald-800 text-xs font-bold px-3 py-1 rounded-full">
-                              Paid
-                            </span>
-                          </td>
-                          <td className="hidden md:table-cell px-5 sm:px-6 py-4 text-slate-900 font-semibold">
-                            ₹{(typeof policy.premium === 'object' ? policy.premium.finalPremium : Math.round(policy.premium * 1.18)).toLocaleString()}
+                          <td className="hidden lg:table-cell px-5 sm:px-6 py-4 text-sm">
+                            {app.status === 'rejected' ? (
+                              underwriterRemarks ? (
+                                <span className="text-red-600 font-medium">{underwriterRemarks}</span>
+                              ) : (
+                                <span className="text-slate-400">-</span>
+                              )
+                            ) : (
+                              <span className="text-slate-500">Under review</span>
+                            )}
                           </td>
                         </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            )
+
+                        {/* Mobile-only remarks row */}
+                        {app.status === 'rejected' && underwriterRemarks && (
+                          <tr className="lg:hidden bg-red-50 border-b border-red-100">
+                            <td colSpan={4} className="px-5 sm:px-6 py-3">
+                              <div className="flex items-start gap-2">
+                                <span className="text-red-500 font-bold text-sm">Underwriter Remarks:</span>
+                                <span className="text-red-600 text-sm">{underwriterRemarks}</span>
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </React.Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
       </div>

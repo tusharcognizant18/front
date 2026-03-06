@@ -16,7 +16,7 @@ export const getInsuranceTypeBadgeColor = (type) => {
     'life': 'bg-blue-100 text-blue-700',
     'motor': 'bg-orange-100 text-orange-700'
   };
-  return colorMap[type.toLowerCase()] || 'bg-gray-100 text-gray-700';
+  return colorMap[type?.toLowerCase()] || 'bg-gray-100 text-gray-700'; //working
 };
 
 // Get applicable rule based on risk score

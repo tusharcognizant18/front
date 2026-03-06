@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { formatDate, getStatusBadge } from '../../utils/helpers';
 import { applyUnderwritingRules, calculateAge } from '../../utils/riskEngine';
 import { formatInsuranceType, getInsuranceTypeBadgeColor, calculateSuggestedPremium, isAutoApprovable } from '../../utils/applicationReviewHelpers';
@@ -7,17 +8,54 @@ import { useApplicationReviewFilters } from '../../hooks/useApplicationReviewFil
 import { useApplicationReviewLogic } from '../../hooks/useApplicationReviewLogic';
 
 export default function ApplicationReview() {
+  const location = useLocation();
   const [filter, setFilter] = useState('pending');
   const [insuranceTypeFilter, setInsuranceTypeFilter] = useState('all');
   
   // Load data using custom hook
-  const { applications, setApplications, loading, preferences, rules } = useApplicationReviewData();
-  
+  const { applications, setApplications, loading, rules } = useApplicationReviewData();
+
   // Handle filters using custom hook
   const { filtered, getStatusCount, getInsuranceTypeCount } = useApplicationReviewFilters(applications, filter, insuranceTypeFilter);
   
   // Handle review/decision logic using custom hook
-  const { reviewingId, setReviewingId, savingId, premiumAdjustments, setPremiumAdjustments, handleApprove, handleReject } = useApplicationReviewLogic(setApplications);
+  const { reviewingId, setReviewingId, savingId, premiumAdjustments, setPremiumAdjustments, rejectionReasons, setRejectionReasons, handleApprove, handleReject } = useApplicationReviewLogic(setApplications);
+
+  const isReviewing = (appId) => {
+    if (reviewingId === null || reviewingId === undefined) return false;
+    return `${reviewingId}` === `${appId}`;
+  };
+
+  const requestedApplicationId = useMemo(() => {
+    const fromState = location?.state?.applicationId;
+    if (fromState !== undefined && fromState !== null && `${fromState}`.trim() !== '') return `${fromState}`;
+
+    const search = location?.search || '';
+    const fromQuery = new URLSearchParams(search).get('applicationId');
+    if (fromQuery !== null && fromQuery.trim() !== '') return fromQuery;
+
+    return null;
+  }, [location?.search, location?.state?.applicationId]);
+
+  // Auto-open the specific application when navigated from dashboard
+  useEffect(() => {
+    if (!requestedApplicationId) return;
+    if (loading) return;
+    if (!applications || applications.length === 0) return;
+
+    const match = applications.find(a => `${a?.id}` === `${requestedApplicationId}`);
+    if (!match) return;
+
+    setFilter('pending');
+    setInsuranceTypeFilter('all');
+    setReviewingId(`${match.id}`);
+
+    // Bring the selected application into view for clarity
+    setTimeout(() => {
+      const el = document.getElementById(`application-${match.id}`);
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 0);
+  }, [requestedApplicationId, loading, applications, setReviewingId]);
 
   return (
     <div className="space-y-6">
@@ -90,7 +128,7 @@ export default function ApplicationReview() {
           filtered.map(app => {
             const assessment = applyUnderwritingRules(app.riskScore, calculateAge(app.dob) || 0, app);
             return (
-              <div key={app.id} className="card border border-gray-200 shadow-sm">
+              <div id={`application-${app.id}`} key={app.id} className="card border border-gray-200 shadow-sm">
                 <div className="card-body">
                   <div className="grid grid-cols-2 md:grid-cols-7 gap-4 mb-5 pb-4 border-b border-gray-200">
                     <div className="space-y-1">
@@ -144,18 +182,10 @@ export default function ApplicationReview() {
                     </div>
                   </div>
 
-                  {app.riskScore <= preferences.autoApproveThreshold && app.status === 'pending' && (
-                    <div className="bg-green-50 border-l-4 border-green-500 p-4 mb-4 rounded">
-                      <p className="text-green-800 text-sm font-semibold">
-                        ✓ Eligible for Auto-Approval (Risk Score {app.riskScore} ≤ {preferences.autoApproveThreshold})
-                      </p>
-                    </div>
-                  )}
-
-                  {reviewingId === app.id && (
+                  {isReviewing(app.id) && (
                   <div className="bg-gradient-to-r from-blue-50 to-indigo-50 p-6 rounded-lg mb-4 border border-blue-200 shadow-sm">
-                    <h4 className="font-bold text-lg mb-4 text-gray-900">Risk Analysis & Assessment</h4>
-                    
+                    <h4 className="font-bold text-lg text-gray-900 mb-4">Risk Analysis & Assessment</h4>
+
                     <div className="mb-6">
                       <div className="flex justify-between items-center mb-2">
                         <span className="font-semibold text-gray-700">Overall Risk Score</span>
@@ -177,48 +207,47 @@ export default function ApplicationReview() {
                       </div>
                     </div>
 
+                    {/* Risk Components */}
+                    {app.riskComponents && (
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
-                      {app.riskComponents && (
-                        <>
-                          <div className="risk-component-card risk-component-card-blue">
-                            <p className="text-xs text-gray-600 font-semibold">Age Risk</p>
-                            <div className="flex items-end justify-between mt-2">
-                              <span className="text-xl font-bold text-blue-600">{app.riskComponents.ageRisk}%</span>
-                              <div className="risk-mini-bar risk-mini-bar-blue">
-                                <div className="risk-mini-bar-fill risk-mini-bar-fill-blue" style={{height: `${app.riskComponents.ageRisk}%`}}></div>
-                              </div>
-                            </div>
+                      <div className="risk-component-card risk-component-card-blue">
+                        <p className="text-xs text-gray-600 font-semibold">Age Risk</p>
+                        <div className="flex items-end justify-between mt-2">
+                          <span className="text-xl font-bold text-blue-600">{app.riskComponents.ageRisk || 0}%</span>
+                          <div className="risk-mini-bar risk-mini-bar-blue">
+                            <div className="risk-mini-bar-fill risk-mini-bar-fill-blue" style={{height: `${app.riskComponents.ageRisk || 0}%`}}></div>
                           </div>
-                          <div className="risk-component-card risk-component-card-green">
-                            <p className="text-xs text-gray-600 font-semibold">Health Risk</p>
-                            <div className="flex items-end justify-between mt-2">
-                              <span className="text-xl font-bold text-green-600">{app.riskComponents.healthRisk}%</span>
-                              <div className="risk-mini-bar risk-mini-bar-green">
-                                <div className="risk-mini-bar-fill risk-mini-bar-fill-green" style={{height: `${app.riskComponents.healthRisk}%`}}></div>
-                              </div>
-                            </div>
+                        </div>
+                      </div>
+                      <div className="risk-component-card risk-component-card-green">
+                        <p className="text-xs text-gray-600 font-semibold">Health Risk</p>
+                        <div className="flex items-end justify-between mt-2">
+                          <span className="text-xl font-bold text-green-600">{app.riskComponents.healthRisk || 0}%</span>
+                          <div className="risk-mini-bar risk-mini-bar-green">
+                            <div className="risk-mini-bar-fill risk-mini-bar-fill-green" style={{height: `${app.riskComponents.healthRisk || 0}%`}}></div>
                           </div>
-                          <div className="risk-component-card risk-component-card-yellow">
-                            <p className="text-xs text-gray-600 font-semibold">Lifestyle</p>
-                            <div className="flex items-end justify-between mt-2">
-                              <span className="text-xl font-bold text-yellow-600">{app.riskComponents.lifestyleRisk}%</span>
-                              <div className="risk-mini-bar risk-mini-bar-yellow">
-                                <div className="risk-mini-bar-fill risk-mini-bar-fill-yellow" style={{height: `${app.riskComponents.lifestyleRisk}%`}}></div>
-                              </div>
-                            </div>
+                        </div>
+                      </div>
+                      <div className="risk-component-card risk-component-card-yellow">
+                        <p className="text-xs text-gray-600 font-semibold">Lifestyle</p>
+                        <div className="flex items-end justify-between mt-2">
+                          <span className="text-xl font-bold text-yellow-600">{app.riskComponents.lifestyleRisk || 0}%</span>
+                          <div className="risk-mini-bar risk-mini-bar-yellow">
+                            <div className="risk-mini-bar-fill risk-mini-bar-fill-yellow" style={{height: `${app.riskComponents.lifestyleRisk || 0}%`}}></div>
                           </div>
-                          <div className="risk-component-card risk-component-card-red">
-                            <p className="text-xs text-gray-600 font-semibold">Claim History</p>
-                            <div className="flex items-end justify-between mt-2">
-                              <span className="text-xl font-bold text-red-600">{app.riskComponents.claimHistoryRisk}%</span>
-                              <div className="risk-mini-bar risk-mini-bar-red">
-                                <div className="risk-mini-bar-fill risk-mini-bar-fill-red" style={{height: `${app.riskComponents.claimHistoryRisk}%`}}></div>
-                              </div>
-                            </div>
+                        </div>
+                      </div>
+                      <div className="risk-component-card risk-component-card-red">
+                        <p className="text-xs text-gray-600 font-semibold">Claim History</p>
+                        <div className="flex items-end justify-between mt-2">
+                          <span className="text-xl font-bold text-red-600">{app.riskComponents.claimHistoryRisk || 0}%</span>
+                          <div className="risk-mini-bar risk-mini-bar-red">
+                            <div className="risk-mini-bar-fill risk-mini-bar-fill-red" style={{height: `${app.riskComponents.claimHistoryRisk || 0}%`}}></div>
                           </div>
-                        </>
-                      )}
+                        </div>
+                      </div>
                     </div>
+                    )}
 
                     <div className="bg-white p-4 rounded-lg border border-blue-200">
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-3">
@@ -233,10 +262,9 @@ export default function ApplicationReview() {
                           </span>
                         </div>
                         <div>
-                          <p className="text-xs text-gray-600 font-semibold">CONFIDENCE LEVEL</p>
+                          <p className="text-xs text-gray-600 font-semibold">RULE APPLIED</p>
                           <div className="mt-1">
-                            <p className="font-bold text-green-600">92%</p>
-                            <p className="text-xs text-gray-500">High confidence</p>
+                            <p className="font-bold text-gray-700">{assessment.reason || 'N/A'}</p>
                           </div>
                         </div>
                         <div>
@@ -249,7 +277,6 @@ export default function ApplicationReview() {
                           </div>
                         </div>
                       </div>
-                      <p className="text-sm text-gray-700 border-t pt-3"><strong>Assessment Reason:</strong> {assessment.reason}</p>
                     </div>
                   </div>
                   )}
@@ -326,7 +353,7 @@ export default function ApplicationReview() {
                     </div>
                   )}
 
-                  {reviewingId === app.id && app.status === 'pending' && (
+                  {isReviewing(app.id) && app.status === 'pending' && (
                     <>
                     <div className="bg-gradient-to-r from-green-50 to-emerald-50 p-5 rounded-lg mb-4 border-2 border-green-300">
                       <h4 className="font-bold text-lg mb-4 text-green-900">Premium Configuration</h4>
@@ -389,6 +416,24 @@ export default function ApplicationReview() {
 
                     <div className="bg-blue-50 p-4 rounded-lg mb-4 border border-blue-200">
                       <p className="font-semibold mb-3">Make Underwriting Decision:</p>
+
+                      {/* Rejection Reason Input */}
+                      <div className="mb-4">
+                        <label className="block text-sm font-semibold text-gray-700 mb-2">
+                          Rejection Reason (Required for rejection)
+                        </label>
+                        <textarea
+                          value={rejectionReasons[app.id] || ''}
+                          onChange={(e) => setRejectionReasons(prev => ({
+                            ...prev,
+                            [app.id]: e.target.value
+                          }))}
+                          placeholder="Enter the reason for rejecting this application..."
+                          className="w-full px-4 py-2 border-2 border-red-200 rounded-lg focus:outline-none focus:border-red-400 resize-none"
+                          rows={3}
+                        />
+                      </div>
+
                       <div className="flex gap-2 flex-wrap">
                         <button
                           onClick={() => handleApprove(app)}
@@ -399,7 +444,7 @@ export default function ApplicationReview() {
                         </button>
                         <button
                           onClick={() => handleReject(app)}
-                          disabled={savingId === app.id}
+                          disabled={savingId === app.id || !rejectionReasons[app.id]?.trim()}
                           className="btn-danger disabled:opacity-50"
                         >
                           {savingId === app.id ? 'Rejecting...' : 'Reject Application'}
@@ -417,9 +462,9 @@ export default function ApplicationReview() {
                   )}
 
                   <div className="flex gap-2">
-                    {app.status === 'pending' && reviewingId !== app.id && (
+                    {app.status === 'pending' && !isReviewing(app.id) && (
                       <button
-                        onClick={() => setReviewingId(app.id)}
+                        onClick={() => setReviewingId(`${app.id}`)}
                         className="btn-primary"
                       >
                         Review Application

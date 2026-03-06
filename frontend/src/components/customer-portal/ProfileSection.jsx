@@ -79,7 +79,6 @@ export default function ProfileSection() {
     if (digitsOnly.length !== 10) return 'Phone number must be exactly 10 digits';
     return '';
   };
-
   const validateEmail = (value) => {
     if (!value) return 'Email is required';
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -99,10 +98,10 @@ export default function ProfileSection() {
     } 
     else if (name === 'phone') {
       const digitsOnly = value.replace(/\D/g, '');
-      if (digitsOnly.length > 10) return; 
+      if (digitsOnly.length > 10) return;
       error = validatePhone(digitsOnly);
       setFormData(prev => ({ ...prev, [name]: digitsOnly }));
-    } 
+    }
     else {
       if (name === 'email') error = validateEmail(value);
       setFormData(prev => ({ ...prev, [name]: value }));

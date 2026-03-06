@@ -1,34 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
-import { applicationAPI } from '../../utils/api';
 
 export default function Sidebar({ onMobileToggle, mobileOpen, isCollapsed, onCollapsedChange }) {
-  const [stats, setStats] = useState({
-    pending: 0,
-    highRisk: 0
-  });
   const { role } = useAuth();
   const location = useLocation();
-
-  // Load stats for notifications
-  useEffect(() => {
-    const loadStats = async () => {
-      if (role === 'underwriter') {
-        try {
-          const response = await applicationAPI.getAll();
-          const data = response.data || [];
-          setStats({
-            pending: data.filter(a => a.status === 'pending').length,
-            highRisk: data.filter(a => a.riskScore > 70).length
-          });
-        } catch (err) {
-          console.error('Failed to load stats:', err);
-        }
-      }
-    };
-    loadStats();
-  }, [role]);
 
   const handleCollapseToggle = () => {
     onCollapsedChange(!isCollapsed);
@@ -47,7 +23,6 @@ export default function Sidebar({ onMobileToggle, mobileOpen, isCollapsed, onCol
       return [
         { label: 'Dashboard', path: '/underwriter/dashboard' },
         { label: 'Pending Review', path: '/underwriter/pending' },
-        { label: 'Notifications', path: '/underwriter/notifications', badge: stats.pending + stats.highRisk },
         { label: 'Settings', path: '/underwriter/settings' }
       ];
     } else if (role === 'admin') {
@@ -57,7 +32,6 @@ export default function Sidebar({ onMobileToggle, mobileOpen, isCollapsed, onCol
         { label: 'Users', path: '/admin/users' },
         { label: 'Risk Reports', path: '/admin/risk-reports' },
         { label: 'Reports', path: '/admin/reports' },
-        { label: 'Settings', path: '/admin/settings' }
       ];
     }
     return [];

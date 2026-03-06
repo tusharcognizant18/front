@@ -17,6 +17,10 @@ export default function InsuranceSelectionStep({ formData, setFormData, errors }
     motor: ['basic', 'standard', 'premium']
   };
 
+  // Extra types/levels from DB products (additive; does not change defaults)
+  const [extraInsuranceTypes, setExtraInsuranceTypes] = useState([]);
+  const [extraCoverageLevels, setExtraCoverageLevels] = useState({});
+
   // Hardcoded coverage details from database
   const defaultCoverageDetails = {
     health: {
@@ -128,9 +132,76 @@ export default function InsuranceSelectionStep({ formData, setFormData, errors }
 
   // Load products from database and create coverage details
   useEffect(() => {
-    // Use default coverage details directly
-    setCoverageDetails(defaultCoverageDetails);
-    setLoading(false);
+    const loadProducts = async () => {
+      try {
+        // Always start with defaults (keeps existing functionality)
+        setCoverageDetails(defaultCoverageDetails);
+
+        const response = await productAPI.getAll();
+        const products = response?.data?.content ?? response?.data ?? [];
+
+        // Build additive details only for products returned by backend
+        const defaultTypeIds = new Set(insuranceTypes.map((t) => t.id));
+        const labelForType = (type) => `${type.charAt(0).toUpperCase()}${type.slice(1)} Insurance`;
+
+        const newTypes = new Map();
+        const newCoverageLevels = {};
+
+        setCoverageDetails((prev) => {
+          const next = { ...prev };
+
+          for (const product of products) {
+            const typeRaw = product.productType ?? product.type;
+            const coverageRaw = product.coverageLevel ?? product.coverage;
+            const type = typeof typeRaw === 'string' ? typeRaw.toLowerCase().trim() : typeRaw;
+            const coverage = typeof coverageRaw === 'string' ? coverageRaw.toLowerCase().trim() : coverageRaw;
+            if (!type || !coverage) continue;
+
+            if (!defaultTypeIds.has(type) && !newTypes.has(type)) {
+              newTypes.set(type, { id: type, label: labelForType(type) });
+            }
+
+            if (!next[type]) next[type] = {};
+
+            next[type][coverage] = {
+              name: product.name || `${type} ${coverage}`,
+              description: product.description || `${type} ${coverage}`,
+              minCoverage: Number(product.minCoverage ?? 0),
+              maxCoverage: Number(product.maxCoverage ?? 0),
+              basePrice: Number(product.basePrice ?? 0),
+              features: [
+                product.name || `${type} ${coverage}`,
+                `Min Coverage: ₹${Number(product.minCoverage ?? 0).toLocaleString()}`,
+                `Max Coverage: ₹${Number(product.maxCoverage ?? 0).toLocaleString()}`,
+              ],
+            };
+
+            // Track extra coverage levels not present in the hardcoded list
+            const hardcodedLevels = coverageLevels[type] || [];
+            if (!hardcodedLevels.includes(coverage)) {
+              if (!newCoverageLevels[type]) newCoverageLevels[type] = [];
+              if (!newCoverageLevels[type].includes(coverage)) newCoverageLevels[type].push(coverage);
+            }
+          }
+
+          return next;
+        });
+
+        // Update extra UI options (additive)
+        setExtraInsuranceTypes(Array.from(newTypes.values()));
+        setExtraCoverageLevels(newCoverageLevels);
+        setLoading(false);
+      } catch (err) {
+        console.error('Error loading products:', err);
+        // Use defaults on error (existing functionality)
+        setCoverageDetails(defaultCoverageDetails);
+        setExtraInsuranceTypes([]);
+        setExtraCoverageLevels({});
+        setLoading(false);
+      }
+    };
+    
+    loadProducts();
   }, []);
 
   const handleInsuranceType = (type) => {
@@ -148,6 +219,10 @@ export default function InsuranceSelectionStep({ formData, setFormData, errors }
     }));
   };
 
+  const selectedDetails = coverageDetails?.[formData.insuranceType]?.[formData.coverage];
+  const selectedBasePrice = Number(selectedDetails?.basePrice || 0);
+  const maxSumAssured = selectedBasePrice > 0 ? selectedBasePrice * 10 : 0;
+
   return (
     <div className="space-y-6">
       <div>
@@ -159,7 +234,7 @@ export default function InsuranceSelectionStep({ formData, setFormData, errors }
       <div>
         <label className="block text-sm font-semibold text-slate-900 mb-3">Select Insurance Type *</label>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {insuranceTypes.map(type => (
+          {[...insuranceTypes, ...extraInsuranceTypes].map(type => (
             <div
               key={type.id}
               onClick={() => handleInsuranceType(type.id)}
@@ -181,7 +256,10 @@ export default function InsuranceSelectionStep({ formData, setFormData, errors }
         <div>
           <label className="block text-sm font-semibold text-slate-900 mb-3">Select Coverage Level *</label>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {coverageLevels[formData.insuranceType]?.map(level => {
+            {[...
+              (coverageLevels[formData.insuranceType] || []),
+              ...(extraCoverageLevels[formData.insuranceType] || []),
+            ].filter((v, i, arr) => arr.indexOf(v) === i).map(level => {
               const details = coverageDetails[formData.insuranceType]?.[level];
               return (
                 <div
@@ -227,13 +305,37 @@ export default function InsuranceSelectionStep({ formData, setFormData, errors }
           type="number"
           value={formData.sumAssured}
           onChange={(e) => {
-            setFormData(prev => ({ ...prev, sumAssured: e.target.value }));
+            const raw = e.target.value;
+            const numericValue = Number(raw);
+
+            if (!raw) {
+              setFormData(prev => ({ ...prev, sumAssured: '' }));
+              return;
+            }
+
+            if (Number.isNaN(numericValue)) {
+              return;
+            }
+
+            if (maxSumAssured > 0 && numericValue > maxSumAssured) {
+              alert(`Sum Assured cannot be more than 10x the base price.\n\nBase Price: ₹${selectedBasePrice.toLocaleString()}\nMax Allowed Sum Assured: ₹${maxSumAssured.toLocaleString()}`);
+              setFormData(prev => ({ ...prev, sumAssured: String(maxSumAssured) }));
+              return;
+            }
+
+            setFormData(prev => ({ ...prev, sumAssured: raw }));
           }}
+          max={maxSumAssured > 0 ? maxSumAssured : undefined}
           className={`w-full px-4 py-2.5 rounded-lg border text-sm transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 ${
             errors.sumAssured ? 'border-red-300 bg-red-50' : 'border-slate-200 bg-white hover:border-slate-300'
           }`}
           placeholder="Amount of coverage needed"
         />
+        {maxSumAssured > 0 && (
+          <p className="text-xs text-slate-500 mt-2">
+            Max allowed based on base price: ₹{maxSumAssured.toLocaleString()}
+          </p>
+        )}
         {errors.sumAssured && <p className="text-red-600 text-xs mt-2 font-medium">{errors.sumAssured}</p>}
       </div>
 

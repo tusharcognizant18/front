@@ -1,24 +1,13 @@
 import { useEffect, useState } from 'react';
-import { applicationAPI, underwriterPreferencesAPI, underwriterRulesAPI } from '../utils/api';
+import { applicationAPI, underwriterRulesAPI } from '../utils/api';
 
 export const useApplicationReviewData = () => {
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [preferences, setPreferences] = useState({ autoApproveThreshold: 30 });
   const [rules, setRules] = useState([]);
 
   useEffect(() => {
     const loadData = async () => {
-      // Load preferences independently
-      try {
-        const prefRes = await underwriterPreferencesAPI.getAll();
-        if (prefRes.data && prefRes.data.length > 0) {
-          setPreferences(prefRes.data[0]);
-        }
-      } catch (err) {
-        console.error('Failed to load preferences:', err);
-      }
-
       // Load rules independently
       try {
         const rulesRes = await underwriterRulesAPI.getAll();
@@ -47,7 +36,6 @@ export const useApplicationReviewData = () => {
     applications,
     setApplications,
     loading,
-    preferences,
     rules
   };
 };
